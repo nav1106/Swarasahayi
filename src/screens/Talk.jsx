@@ -36,7 +36,7 @@ const REPEAT_PROMPT = {
   ta: 'தயவுசெய்து மெதுவாக மீண்டும் சொல்லுங்கள்.',
 }
 
-export default function Talk({ profile, options, theme, onBack }) {
+export default function Talk({ profile, options, onSettings, onLearn, onBack }) {
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState('idle') // idle | listening | working | speaking
   const [interim, setInterim] = useState('')
@@ -197,13 +197,11 @@ export default function Talk({ profile, options, theme, onBack }) {
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <Header
-        left={<BackButton onClick={onBack} />}
+        left={onBack
+          ? <BackButton onClick={onBack} />
+          : <HeaderIcon icon="gear" label={`${S.settings.ml} ${S.settings.en}`} onClick={onSettings} />}
         title={<div className="flex items-center justify-center gap-1.5"><Mascot size={20} /><span className="text-base font-semibold tracking-tight">{S.appName.ml}</span></div>}
-        right={!demoRunning && (
-          <button type="button" onClick={() => setShowOffline((v) => !v)} aria-pressed={showOffline} aria-label={`${S.offline.ml} ${S.offline.en}`} className={`flex h-12 w-12 items-center justify-center rounded-full ${showOffline ? 'bg-surface2 text-primary' : 'text-muted'}`}>
-            <Icon name="wifioff" size={22} />
-          </button>
-        )}
+        right={!onBack && <HeaderIcon icon="book" label={`${S.learn.ml} ${S.learn.en}`} onClick={onLearn} />}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 [&>*]:shrink-0" aria-live="polite">
@@ -274,7 +272,9 @@ export default function Talk({ profile, options, theme, onBack }) {
                   <Icon name={listening ? 'stop' : 'mic'} size={listening ? 32 : 36} />
                 </button>
               </div>
-              <span aria-hidden="true" />
+              <button type="button" onClick={() => setShowOffline((v) => !v)} aria-pressed={showOffline} aria-label={`${S.allPhrases.ml} ${S.allPhrases.en} (${S.offlineSub.en})`} className={`flex h-12 w-12 items-center justify-center rounded-full ${showOffline ? 'bg-surface2 text-primary' : 'text-muted'}`}>
+                <Icon name="list" size={24} />
+              </button>
             </div>
 
             <div role="status" className="flex min-h-12 items-center justify-center gap-2 text-center">
@@ -295,6 +295,14 @@ export default function Talk({ profile, options, theme, onBack }) {
         {showType && <TypeBox speaker={speaker} onSend={(text) => proceed(speaker, text)} disabled={busy} />}
       </div>
     </div>
+  )
+}
+
+function HeaderIcon({ icon, label, onClick }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="flex h-12 w-12 items-center justify-center rounded-full text-ink active:bg-surface2">
+      <Icon name={icon} size={22} />
+    </button>
   )
 }
 
@@ -423,7 +431,7 @@ function OfflinePhrases({ profile, onSay }) {
   const [open, setOpen] = useState(null)
   return (
     <div className="enter max-h-80 overflow-y-auto rounded-2xl border border-line bg-surface">
-      <p className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">{S.offline.ml} · {S.offline.en}</p>
+      <p className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">{S.allPhrases.ml} · {S.offlineSub.en}</p>
       <div className="divide-y divide-rule">
         {phrases.map((p) => (
           <div key={p.id}>

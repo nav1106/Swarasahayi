@@ -9,7 +9,7 @@ import { Bi, BigButton, Banner, Header, BackButton } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 import Mascot from '../Mascot.jsx'
 
-export default function Learn({ profile, theme, onBack }) {
+export default function Learn({ profile, onBack }) {
   const [progress, setProgress] = useState(() => load('progress', {})[profile.trade] || {})
   const [level, setLevel] = useState(null)
   const [index, setIndex] = useState(0)
@@ -81,44 +81,48 @@ export default function Learn({ profile, theme, onBack }) {
 
   // ---- Level path ----
   if (!level) {
+    const totals = LEVELS.reduce((acc, lv) => {
+      const st = levelStats(profile.trade, lv, progress)
+      return { passed: acc.passed + st.passed, total: acc.total + st.total }
+    }, { passed: 0, total: 0 })
     return (
       <div className="flex min-h-dvh flex-col">
         <Header
           left={<BackButton onClick={onBack} />}
-          title={<div className="text-lg font-semibold">{S.learn.ml}<span className="block text-sm font-normal text-muted">{S.learn.en} · {TRADE_NAMES[profile.trade].en}</span></div>}
+          title={<div className="text-base font-semibold">{S.learn.ml}<span className="block text-xs font-normal text-muted">{S.learn.en} · {TRADE_NAMES[profile.trade].en}</span></div>}
         />
-        <div className="flex flex-col gap-0 px-5 py-5">
-          <div className="mb-4 flex items-center gap-3">
-            <Mascot mood="idle" size={72} />
-            <Bi s={S.yourProgress} mlClass="text-xl" />
+        <div className="flex flex-col px-4 py-5">
+          <div className="bridge mb-6 flex items-center gap-4 rounded-3xl border border-line p-5">
+            <ProgressRing value={totals.passed} total={totals.total} />
+            <div className="flex-1">
+              <Bi s={S.yourProgress} mlClass="text-xl" />
+              <p className="mt-1 text-sm text-muted">{TRADE_NAMES[profile.trade].ml} · {TRADE_NAMES[profile.trade].en}</p>
+            </div>
           </div>
           {LEVELS.map((lv, i) => {
             const stats = levelStats(profile.trade, lv, progress)
             const open = isLevelUnlocked(profile.trade, lv, progress)
             const complete = stats.total > 0 && stats.passed === stats.total
+            const nextLocked = !open && i > 0 && isLevelUnlocked(profile.trade, LEVELS[i - 1], progress)
             return (
-              <div key={lv} className="flex gap-4">
-                <div className="flex flex-col items-center">
-                  <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 text-xl font-bold ${complete ? 'border-gold bg-primary text-on-primary' : open ? 'border-primary bg-surface text-ink' : 'border-line bg-surface2 text-muted'}`}>
-                    {complete ? <Icon name="check" size={28} strokeWidth={3} /> : open ? lv : <Icon name="lock" size={22} />}
+              <div key={lv} className="flex gap-3">
+                <div className="flex flex-col items-center pt-4">
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base font-semibold ${complete ? 'bg-primary text-on-primary' : open ? 'border-2 border-primary bg-surface text-primary' : 'bg-surface2 text-muted'}`}>
+                    {complete ? <Icon name="check" size={20} strokeWidth={2.5} /> : open ? lv : <Icon name="lock" size={18} />}
                   </span>
-                  {i < LEVELS.length - 1 && <span className="my-1 w-1 flex-1 rounded-full bg-line" style={{ minHeight: 28 }} aria-hidden="true" />}
+                  {i < LEVELS.length - 1 && <span className="my-1 w-px flex-1 bg-line" style={{ minHeight: 24 }} aria-hidden="true" />}
                 </div>
-                <div className={`enter mb-4 flex-1 rounded-[26px] border-2 p-4 ${open ? 'border-line bg-surface' : 'border-line bg-surface2 opacity-80'}`} style={{ animationDelay: `${i * 0.07}s` }}>
-                  <div className="flex items-center justify-between gap-2">
-                    <Bi s={S.levels[lv - 1]} mlClass="text-2xl" />
-                    <span className="flex gap-0.5 text-gold" aria-label={`${stats.passed}/${stats.total}`}>
+                <div className={`enter mb-3 flex-1 rounded-2xl border p-4 ${open ? 'border-line bg-surface' : 'border-rule bg-transparent'}`} style={{ animationDelay: `${i * 0.06}s` }}>
+                  <div className="flex items-start justify-between gap-2">
+                    <Bi s={S.levels[lv - 1]} mlClass={`text-xl ${open ? '' : 'text-muted'}`} />
+                    <span className="flex shrink-0 gap-0.5 pt-1 text-gold" aria-label={`${stats.passed}/${stats.total}`}>
                       {Array.from({ length: stats.total }).map((_, k) => (
-                        <Icon key={k} name="star" size={20} className={k < stats.passed ? 'fill-current' : 'opacity-35'} />
+                        <Icon key={k} name="star" size={16} className={k < stats.passed ? 'fill-current' : 'opacity-40'} />
                       ))}
                     </span>
                   </div>
-                  {open
-                    ? <BigButton icon="play" s={S.learn} onClick={() => start(lv)} className="mt-3 w-full" />
-                    : (i > 0 && isLevelUnlocked(profile.trade, LEVELS[i - 1], progress)) && (
-                      // Only the next locked level says how to open it; the lock icon says enough on the rest.
-                      <p className="mt-2 text-base text-muted">{S.lockedHint.ml}<span className="block text-sm">{S.lockedHint.en}</span></p>
-                    )}
+                  {open && <BigButton icon="play" s={S.learn} onClick={() => start(lv)} className="mt-3 w-full" />}
+                  {nextLocked && <p className="mt-2 text-sm text-muted">{S.lockedHint.ml}<span className="block text-xs">{S.lockedHint.en}</span></p>}
                 </div>
               </div>
             )
@@ -137,52 +141,67 @@ export default function Learn({ profile, theme, onBack }) {
     <div className="flex h-dvh flex-col overflow-hidden">
       <Header
         left={<BackButton onClick={() => window.history.back()} />}
-        title={<div className="text-lg font-semibold">{S.levels[level - 1].ml}<span className="block text-sm font-normal text-muted">{S.levels[level - 1].en}</span></div>}
+        title={<div className="text-base font-semibold">{S.levels[level - 1].ml}<span className="block text-xs font-normal text-muted">{S.levels[level - 1].en} · {index + 1}/{phrases.length}</span></div>}
       />
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-3 [&>*]:shrink-0">
-        <div className="flex items-center justify-center gap-2" role="progressbar" aria-valuenow={index + 1} aria-valuemax={phrases.length}>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 [&>*]:shrink-0">
+        <div className="flex gap-1" role="progressbar" aria-valuenow={index + 1} aria-valuemax={phrases.length}>
           {phrases.map((p, i) => (
-            <span key={p.id} className={`h-3 rounded-full transition-all ${i === index ? 'w-9 bg-primary' : progress[p.id]?.passed ? 'w-3 bg-gold' : 'w-3 bg-line'}`} />
+            <span key={p.id} className={`h-1 flex-1 rounded-full ${i === index ? 'bg-primary' : progress[p.id]?.passed ? 'bg-gold' : 'bg-rule'}`} />
           ))}
         </div>
 
-        <div className="flex items-end gap-3">
-          <Mascot mood={mood} size={72} />
-          <div className="mb-3 flex-1 rounded-[24px] rounded-bl-md bg-surface2 px-4 py-2" role="status">
-            {listening ? <Bi s={S.listening} /> : result ? <Bi s={result.passed ? S.great : S.tryAgain} mlClass="text-xl" /> : <Bi s={S.sayIt} />}
-          </div>
+        <div key={phrase.id} className="enter bridge rounded-3xl border border-line p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">English</p>
+          <p className="mt-1 text-3xl font-semibold leading-tight">{phrase.en}</p>
+          <p className="mt-4 border-t border-rule pt-4 text-xl">{phrase.ml}</p>
+          <p className="mt-3 inline-block rounded-lg bg-surface2 px-3 py-1 text-lg text-link">{phrase.pron}</p>
         </div>
 
-        <div key={phrase.id} className="enter rounded-[30px] border-2 border-line bg-surface p-5">
-          <p className="text-3xl font-bold leading-snug">{phrase.en}</p>
-          <p className="mt-3 text-2xl">{phrase.ml}</p>
-          <p className="mt-3 inline-block rounded-2xl bg-surface2 px-3 py-1 text-xl text-link">{phrase.pron}</p>
+        <div className="flex items-center gap-2 px-1" role="status">
+          <Mascot mood={mood} size={22} />
+          {listening ? <Bi s={S.listening} /> : result ? <Bi s={result.passed ? S.great : S.tryAgain} /> : <Bi s={S.sayIt} />}
         </div>
 
         {result && (result.heard || !result.passed) && (
-          <div className={`enter rounded-[24px] border-2 p-4 ${result.passed ? 'border-success bg-success-bg' : 'border-gold bg-surface2'}`}>
-            {result.heard && <p className="text-lg">{S.heard.ml} <span className="text-sm text-muted">({S.heard.en})</span>: <span className="font-semibold">{result.heard}</span> · {Math.round(result.score * 100)}%</p>}
+          <div className={`enter rounded-2xl border p-4 ${result.passed ? 'border-success bg-success-bg' : 'border-line bg-surface'}`}>
+            {result.heard && (
+              <p className="flex items-baseline justify-between gap-3">
+                <span><span className="block text-xs text-muted">{S.heard.ml} · {S.heard.en}</span><span className="font-semibold">{result.heard}</span></span>
+                <span className="text-lg font-semibold tabular-nums">{Math.round(result.score * 100)}%</span>
+              </p>
+            )}
             {result.hint && !result.passed && <p className="mt-2 text-base">{result.hint}</p>}
             {!result.passed && <p className="mt-1 text-sm text-muted">{tries}/{MAX_TRIES}</p>}
           </div>
         )}
         <Banner banner={banner} />
-
       </div>
 
-      <div className="z-10 shrink-0 bg-bg">
-        <div className="kasavu" aria-hidden="true" />
-        <div className="flex flex-col gap-2 px-5 pb-4 pt-3">
+      <div className="dock z-10 shrink-0 rounded-t-[28px] bg-surface px-4 pb-5 pt-4">
+        <div className="grid grid-cols-2 gap-2">
           <BigButton tone="soft" icon="speaker" s={S.hear} onClick={() => hear()} />
           {(result?.passed || outOfTries || done) ? (
-            <BigButton icon="play" s={S.next} onClick={next} className="w-full" />
+            <BigButton icon="play" s={S.next} onClick={next} />
           ) : speechSupported() ? (
-            <BigButton icon="mic" s={listening ? S.listening : S.sayIt} disabled={listening || outOfTries || result?.passed} onClick={attempt} className="w-full" />
+            <BigButton icon="mic" s={listening ? S.listening : S.sayIt} disabled={listening || outOfTries || result?.passed} onClick={attempt} />
           ) : (
             <BigButton icon="check" s={S.iSaidIt} onClick={() => { record(phrase.id, { passed: true }); setResult({ passed: true, score: 1, heard: '' }) }} />
           )}
         </div>
       </div>
     </div>
+  )
+}
+
+function ProgressRing({ value, total }) {
+  const r = 26
+  const c = 2 * Math.PI * r
+  const pct = total ? value / total : 0
+  return (
+    <svg width="68" height="68" viewBox="0 0 68 68" role="img" aria-label={`${value}/${total}`}>
+      <circle cx="34" cy="34" r={r} fill="none" stroke="var(--c-rule)" strokeWidth="5" />
+      <circle cx="34" cy="34" r={r} fill="none" stroke="var(--c-primary)" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 34 34)" />
+      <text x="34" y="39" textAnchor="middle" fontSize="14" fontWeight="600" fill="var(--c-ink)">{value}/{total}</text>
+    </svg>
   )
 }

@@ -26,8 +26,7 @@ npm run build
 
 ## What it does
 
-**Talk** (live translator). Tap the mic and speak Malayalam; the customer hears their language.
-The customer taps their own mic and the reply comes back in Malayalam.
+**Talk** (live translator, the home screen). A switch above the mic says who is speaking (Me or Customer); it changes only when tapped. Speak Malayalam and the customer hears their language; switch to Customer and their reply comes back in Malayalam.
 
 1. Speech to text in the browser (`ml-IN`, `en-IN`, `hi-IN`, `ta-IN`).
 2. Confidence check: below 0.6 it asks you to repeat (and shows the alternatives to tap),
@@ -43,7 +42,7 @@ The customer taps their own mic and the reply comes back in Malayalam.
 English phrase, shows the Malayalam meaning and a Malayalam-script pronunciation, listens to the
 user repeat it and scores it. 80% passes (rounded down) unlock the next level.
 
-**Demo** plays a scripted conversation for the chosen trade. **Offline phrases** are tappable
+**Demo** (in Settings) plays a scripted conversation for the chosen trade. **Offline phrases** are tappable
 cards that need no network.
 
 ## Open models (optional add-on)
@@ -58,7 +57,7 @@ The default app is unchanged: `docker compose up` starts it with no keys and no 
 | Vector search (RAG) over the reviewed phrase bank | multilingual-e5-small, cosine similarity |
 | LLM: safety second opinion and Learn coaching hints | Ollama, default `qwen2.5:1.5b` |
 
-How it fits: the app asks `/ai/health` on start. If the server answers, the "Open models on" chip shows on Home and each service the server has is used; if it does not answer, or any call fails, the app quietly uses the browser services and the offline phrase bank as before.
+How it fits: the app asks `/ai/health` on start. If the server answers, an "Open models: On" line shows in Settings and each service the server has is used; if it does not answer, or any call fails, the app quietly uses the browser services and the offline phrase bank as before.
 
 - RAG: a sentence is first searched against the reviewed phrases. A near-copy (similarity 0.90 or more) with the same numbers reuses the human-reviewed translation; otherwise the nearest phrases are returned as grounding and IndicTrans2 translates. A different price never reuses a reviewed sentence.
 - The keyword safety filter stays authoritative. The LLM can only add a refusal, and if it is slow or down the filter alone decides.
@@ -111,12 +110,12 @@ Speech recognition and speech output use the browser's Web Speech API, behind sm
 
 ## Look and feel
 
-Warm sunset-amber and cream palette with a dark mode that follows the phone by default; a small toggle (auto / light / dark) sits in the corner of the start and home screens and is remembered on the device. A small original lamp-flame mascot reacts while listening, thinking and speaking. Fonts are bundled, so the app looks the same offline.
+A calm, professional look: warm off-white (or warm black in dark mode), dark ink, one deep-saffron accent for the mic, and a fine kasavu-gold band at the top. A faceless lamp-flame mark shows what the app is doing (listening, translating, speaking). The theme follows the phone by default and can be set in Settings. Fonts are bundled, so the app looks the same offline. See DESIGN.md.
 
 ## Project layout
 
 ```
-src/screens/   Welcome (consent, trade, language), Home, Talk, Learn
+src/screens/   Welcome (what it is, consent, trade, language), Talk (home), Learn, Settings
 src/           theme.js + ThemeToggle (auto/light/dark), Mascot (lamp flame), icons, ui, index.css (design tokens)
 src/lib/       speech, translate, numbers, confidence, phrases, learn, audioLevel, storage
 src/data/      phrasebank.json (56 phrases), glossary.json (40 terms), manglish.json

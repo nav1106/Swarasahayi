@@ -11,10 +11,6 @@ export function Bi({ s, className = '', mlClass = '', enClass = '' }) {
   )
 }
 
-export function Kasavu({ className = '' }) {
-  return <div className={`kasavu ${className}`} aria-hidden="true" />
-}
-
 // Flat buttons with a quiet press. Targets are at least 56px tall.
 export function BigButton({ s, onClick, tone = 'primary', disabled, className = '', icon, children, ...rest }) {
   const tones = {

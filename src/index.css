@@ -69,7 +69,6 @@
   --color-danger-bg: var(--c-danger-bg);
   --color-link: var(--c-link);
   --font-sans: 'Anek Malayalam Variable', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', system-ui, sans-serif;
-  --font-hand: 'Chilanka', 'Anek Malayalam Variable', 'Noto Sans Malayalam', cursive;
 }
 
 html, body, #root { min-height: 100%; }
@@ -94,14 +93,6 @@ button, input { font-family: inherit; }
     linear-gradient(var(--c-gold), var(--c-gold)) top / 100% 1px no-repeat,
     linear-gradient(var(--c-gold), var(--c-gold)) bottom / 100% 2px no-repeat;
 }
-/* A faint woven texture for the welcome screen. */
-.weave {
-  background-image: radial-gradient(var(--c-gold) 1px, transparent 1.6px);
-  background-size: 22px 22px;
-  background-position: 0 0;
-}
-.weave-mask { -webkit-mask-image: linear-gradient(#000, transparent 70%); mask-image: linear-gradient(#000, transparent 70%); opacity: .22; }
-
 /* ---------- Buttons: flat, with a quiet press (no toy-like ledge) ---------- */
 .btn { transition: transform .12s cubic-bezier(.2,.8,.2,1), background-color .15s ease, border-color .15s ease; }
 .btn:active { transform: scale(.98); }

@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react'
 import { load, save } from './lib/storage.js'
-import Splash from './screens/Splash.jsx'
 import Welcome from './screens/Welcome.jsx'
-import Home from './screens/Home.jsx'
 import Talk from './screens/Talk.jsx'
 import Learn from './screens/Learn.jsx'
+import Settings from './screens/Settings.jsx'
 import { useTheme } from './ThemeToggle.jsx'
 import { initAi, useAi } from './lib/aiServer.js'
 
+// Talk is home. First run goes through Welcome; Learn and Settings open from Talk's header.
 export default function App() {
   const [profile, setProfile] = useState(() => load('profile', null))
-  const [screen, setScreen] = useState('splash')
+  const root = profile ? 'talk' : 'welcome'
+  const [screen, setScreen] = useState(root)
   const [options, setOptions] = useState({})
   const [welcomeStep, setWelcomeStep] = useState(0)
   const theme = useTheme()
@@ -27,44 +28,55 @@ export default function App() {
   }
   const back = () => window.history.back()
   useEffect(() => {
-    window.history.replaceState({ screen: 'splash', options: {} }, '')
+    window.history.replaceState({ screen: root, options: {} }, '')
     const onPop = (e) => {
       const st = e.state
       setOptions(st?.options || {})
-      setScreen(st?.screen || 'splash')
+      setScreen(st?.screen || (load('profile', null) ? 'talk' : 'welcome'))
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const finishWelcome = (p) => { save('profile', p); setProfile(p); go('home', {}, true) }
+
+  const saveProfile = (p) => { save('profile', p); setProfile(p) }
+  const finishWelcome = (p) => {
+    const first = !profile
+    saveProfile(p)
+    // First run lands on Talk; a change made from Settings goes back to Settings.
+    if (first) go('talk', {}, true)
+    else back()
+  }
+  const openWelcome = (step) => { setWelcomeStep(step); go('welcome') }
 
   return (
     <main className="mx-auto min-h-dvh max-w-xl bg-bg">
-      {screen === 'splash' && (
-        <Splash
+      {screen === 'welcome' && (
+        <Welcome profile={profile} startStep={welcomeStep} onDone={finishWelcome} onCancel={back} />
+      )}
+      {screen === 'talk' && profile && (
+        <Talk
+          key={options.demo ? 'demo' : 'talk'}
           profile={profile}
-          theme={theme}
-          onStart={() => { if (profile) go('home'); else { setWelcomeStep(0); go('welcome') } }}
-          onChange={() => { setWelcomeStep(1); go('welcome') }}
+          options={options}
+          onSettings={() => go('settings')}
+          onLearn={() => go('learn')}
+          onBack={options.demo ? back : undefined}
         />
       )}
-      {screen === 'welcome' && (
-        <Welcome profile={profile} startStep={welcomeStep} onDone={finishWelcome} theme={theme} />
-      )}
-      {screen === 'home' && profile && (
-        <Home
+      {screen === 'learn' && profile && <Learn profile={profile} onBack={back} />}
+      {screen === 'settings' && profile && (
+        <Settings
           profile={profile}
           theme={theme}
           ai={ai}
-          onTalk={() => go('talk')}
-          onLearn={() => go('learn')}
+          onBack={back}
+          onChangeTrade={() => openWelcome(2)}
+          onChangeLang={() => openWelcome(3)}
+          onConsent={(consent) => saveProfile({ ...profile, consent })}
           onDemo={() => go('talk', { demo: true })}
-          onOffline={() => go('talk', { offline: true })}
-          onChange={() => { setWelcomeStep(1); go('welcome') }}
         />
       )}
-      {screen === 'talk' && profile && <Talk profile={profile} options={options} theme={theme} onBack={back} />}
-      {screen === 'learn' && profile && <Learn profile={profile} theme={theme} onBack={back} />}
     </main>
   )
 }
