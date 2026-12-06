@@ -37,15 +37,24 @@ This means: big touch targets, high contrast that holds up in sunlight, very few
 
 ## Personality
 
-**A warm, patient helper.** Like a helpful neighbour standing beside you at the counter: calm, encouraging, unhurried and on your side. Respectful of an adult's skill. Never childish, never fussy, never preachy. Corrections sound like help ("Could you say it again?"), not like failure.
+**Calm, capable, quietly warm.** It should look like a professional made it: a precise tool an adult is proud to show a customer, not a toy. Warmth comes from restraint and good manners (clear words, one accent colour, a faceless flame mark), never from cartoons, faces or sparkle. Corrections sound like help ("Could you say it again?"), not like failure.
 
-The current visual world is a warm sunset-amber and cream palette with a dark mode, plus a small original lamp-flame mascot that reacts while listening, thinking and speaking. Visual decisions live in DESIGN.md, not here.
+Visual decisions live in DESIGN.md, not here.
+
+## Lessons from user trials (December 2026)
+
+Relatives, both native Malayalam speakers and English speakers, tried the first version. They could not tell what the app was for, which button did what, and felt overwhelmed by how much was on screen. The look read as childish. So:
+
+- **One clear job per screen.** Talk is the home screen; everything else is secondary and out of the way.
+- **Say what the app does in plain words** on first run: you speak Malayalam, your customer hears their language.
+- **Keep both languages on labels** (not every user is a Malayali), but Malayalam leads and English is a quieter second line. Cut explanatory text instead.
+- **One mic, with the speaker always visible.** A two-part switch (Me / Customer) above the mic says who it listens to. It changes only when someone taps it, never on its own, so a worker can add another point without the app thinking the customer is speaking.
 
 ## Anti-references
 
 - **Generic AI/SaaS app:** purple gradients, glassmorphism, sparkle icons, chatbot clichés.
 - **Government-form look:** dense, bureaucratic, intimidating, small grey text.
-- **Kiddy or gamified:** Duolingo-style cartoons, streak pressure, confetti that talks down to adult workers.
+- **Kiddy:** cartoon faces, blushing mascots, sparkles, handwritten fonts, chunky toy-like buttons. (Learn keeps its stars and progress ring by choice; it must not tip into streak pressure or confetti.)
 - **Tourist-kitsch Kerala:** Kathakali masks, houseboats, coconut-tree and backwater postcard clichés. Local identity should feel lived-in, not sold to tourists.
 
 ## Success looks like

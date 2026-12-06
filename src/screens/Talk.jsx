@@ -10,7 +10,7 @@ import { aiModerate } from '../lib/aiServer.js'
 import { DEMOS } from '../lib/demos.js'
 import { appendFeedback } from '../lib/storage.js'
 import { Bi, BigButton, Banner, Header, BackButton } from '../ui.jsx'
-import { Icon } from '../icons.jsx'
+import { Icon, TRADE_ICON } from '../icons.jsx'
 import Mascot from '../Mascot.jsx'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -27,6 +27,8 @@ const CUSTOMER_TAP = {
   hi: 'बोलने के लिए दबाएँ',
   ta: 'பேச தட்டவும்',
 }
+
+const NATIVE_NAME = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்' }
 
 const REPEAT_PROMPT = {
   en: 'Please repeat slowly.',
@@ -46,6 +48,8 @@ export default function Talk({ profile, options, theme, onBack }) {
   const [feedbackFor, setFeedbackFor] = useState(null)
   const [toast, setToast] = useState(null)
   const [demoRunning, setDemoRunning] = useState(false)
+  // Who the mic listens to. It changes only when someone taps the switch, never on its own.
+  const [speaker, setSpeaker] = useState('worker')
   const idRef = useRef(0)
   const lastRef = useRef(null)
   const stopDemo = useRef(false)
@@ -176,56 +180,56 @@ export default function Talk({ profile, options, theme, onBack }) {
     setTimeout(() => setToast(null), 1800)
   }
 
+  // The mic heard the wrong person: drop that line, switch speaker, and ask for it again.
+  const wrongSpeaker = (m) => {
+    setMessages((list) => list.filter((x) => x.id !== m.id))
+    setSpeaker(m.side === 'worker' ? 'customer' : 'worker')
+    setBanner({ kind: 'info', s: S.sayAgain })
+  }
+
   const listening = status === 'listening'
   const busy = status !== 'idle'
   const mood = listening ? 'listening' : status === 'working' ? 'thinking' : status === 'speaking' ? 'speaking' : banner?.kind === 'error' ? 'oops' : 'idle'
-  const caption = listening ? S.listening : status === 'working' ? S.working : status === 'speaking' ? S.speaking : S.tapToSpeak
+  const isMe = speaker === 'worker'
+  const idleCaption = isMe ? S.tapToSpeak : null
+  const caption = listening ? S.listening : status === 'working' ? S.working : status === 'speaking' ? S.speaking : idleCaption
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <Header
         left={<BackButton onClick={onBack} />}
-        title={<div><div className="text-lg font-semibold">{TRADE_NAMES[profile.trade].ml}</div><div className="text-sm text-muted">{TRADE_NAMES[profile.trade].en} → {LANG_NAMES[profile.lang].en}</div></div>}
+        title={<div className="flex items-center justify-center gap-1.5"><Mascot size={20} /><span className="text-base font-semibold tracking-tight">{S.appName.ml}</span></div>}
         right={!demoRunning && (
-          <button type="button" onClick={() => setShowOffline((v) => !v)} aria-pressed={showOffline} aria-label={`${S.offline.ml} ${S.offline.en}`} className={`flex min-h-14 flex-col items-center justify-center rounded-2xl px-2 leading-tight ${showOffline ? 'bg-primary text-on-primary' : 'text-link'}`}>
-            <Icon name="wifioff" size={24} />
-            <span className="text-xs font-semibold">{S.offline.ml.split(' ')[0]}</span>
+          <button type="button" onClick={() => setShowOffline((v) => !v)} aria-pressed={showOffline} aria-label={`${S.offline.ml} ${S.offline.en}`} className={`flex h-12 w-12 items-center justify-center rounded-full ${showOffline ? 'bg-surface2 text-primary' : 'text-muted'}`}>
+            <Icon name="wifioff" size={22} />
           </button>
         )}
       />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 [&>*]:shrink-0" aria-live="polite">
-        <div className="flex items-center gap-3 rounded-[28px] bg-surface2 px-4 py-2">
-          <Mascot mood={mood} size={68} />
-          <div role="status" className="flex-1">
-            <Bi s={caption} />
-            {listening && interim && <p className="mt-1 text-xl">{interim}</p>}
-          </div>
-        </div>
-
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 [&>*]:shrink-0" aria-live="polite">
         {messages.length === 0 && !demoRunning && (
-          <QuickPhrases profile={profile} disabled={busy} onPick={(text) => proceed('worker', text, 'ml')} />
+          <Intro profile={profile} disabled={busy} onPick={(text) => proceed('worker', text, 'ml')} />
         )}
         {messages.map((m) => (
-          <Bubble key={m.id} m={m} onRepeat={() => say(m.tgt, m.to)} onSlow={() => say(m.tgt, m.to, 0.6)} onThumbs={() => setFeedbackFor(m)} />
+          <Bubble key={m.id} m={m} lang={profile.lang} onRepeat={() => say(m.tgt, m.to)} onSlow={() => say(m.tgt, m.to, 0.6)} onThumbs={() => setFeedbackFor(m)} onWrong={() => wrongSpeaker(m)} />
         ))}
 
         {pending?.kind === 'confirm' && (
-          <div className="enter rounded-[26px] border-2 border-primary bg-surface p-4">
+          <div className="enter rounded-2xl border border-line bg-surface p-4">
             <Bi s={S.confirmQ} />
             <p className="my-3 text-2xl font-semibold">{pending.text}</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <BigButton icon="check" s={S.yes} onClick={() => proceed(pending.side, pending.text)} />
               <BigButton tone="soft" icon="close" s={S.no} onClick={() => setPending(null)} />
             </div>
           </div>
         )}
         {pending?.kind === 'empty' && (
-          <div className="enter rounded-[26px] border-2 border-gold bg-surface p-4">
+          <div className="enter rounded-2xl border border-line bg-surface p-4">
             <Bi s={S.sayAgain} />
             {pending.alternatives.slice(0, 2).map((a, i) => (
-              <button key={i} type="button" onClick={() => proceed(pending.side, a.transcript)} className="btn btn-soft mt-3 block min-h-16 w-full rounded-[20px] px-4 py-2 text-left text-xl">
-                <span className="block text-sm text-muted">{S.heard.ml} / {S.heard.en}</span>{a.transcript}
+              <button key={i} type="button" onClick={() => proceed(pending.side, a.transcript)} className="btn btn-soft mt-3 block min-h-14 w-full rounded-xl px-4 py-2 text-left text-lg">
+                <span className="block text-xs text-muted">{S.heard.ml} · {S.heard.en}</span>{a.transcript}
               </button>
             ))}
           </div>
@@ -233,122 +237,171 @@ export default function Talk({ profile, options, theme, onBack }) {
         <Banner banner={banner} onRetry={retry} />
         {showOffline && <OfflinePhrases profile={profile} onSay={say} />}
         {feedbackFor && (
-          <div className="enter rounded-[26px] border-2 border-primary bg-surface p-3">
-            <div className="grid grid-cols-1 gap-2">
-              <BigButton tone="soft" s={S.wrongWord} onClick={() => sendFeedback('wrong-word')} />
-              <BigButton tone="soft" s={S.wrongNumber} onClick={() => sendFeedback('wrong-number')} />
-              <BigButton tone="soft" s={S.notUnderstood} onClick={() => sendFeedback('not-understood')} />
-              <BigButton tone="ghost" s={S.back} onClick={() => setFeedbackFor(null)} />
-            </div>
+          <div className="enter flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3">
+            <BigButton tone="soft" s={S.wrongWord} onClick={() => sendFeedback('wrong-word')} />
+            <BigButton tone="soft" s={S.wrongNumber} onClick={() => sendFeedback('wrong-number')} />
+            <BigButton tone="soft" s={S.notUnderstood} onClick={() => sendFeedback('not-understood')} />
+            <BigButton tone="ghost" s={S.back} onClick={() => setFeedbackFor(null)} />
           </div>
         )}
         {toast && <div className="enter rounded-2xl bg-success-bg p-3 text-center text-success" role="status"><Bi s={toast} className="text-center" /></div>}
         <div ref={endRef} />
       </div>
 
-      <div className="z-10 shrink-0 bg-bg">
-        <div className="kasavu" aria-hidden="true" />
-        <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
-          {status === 'working' && <p className="sr-only" role="status">{S.working.en}</p>}
+      <div className="dock z-10 shrink-0 rounded-t-[28px] bg-surface px-4 pb-5 pt-4">
+        {status === 'working' && <p className="sr-only" role="status">{S.working.en}</p>}
 
-          {demoRunning ? (
-            <BigButton tone="danger" icon="stop" s={S.stop} onClick={() => { stopDemo.current = true; stopSpeaking(); setDemoRunning(false) }} />
-          ) : (
-            <div className="flex items-end justify-between gap-2">
-              <button type="button" onClick={() => setShowType((v) => !v)} aria-pressed={showType} className={`flex min-h-16 w-16 flex-col items-center justify-center gap-0.5 self-center rounded-2xl leading-tight ${showType ? 'bg-primary text-on-primary' : 'text-link'}`}>
-                <Icon name="keyboard" size={26} />
-                <span className="text-xs font-semibold">{S.typeInstead.ml}</span>
-                <span className="sr-only">{S.typeInstead.en}</span>
+        {demoRunning ? (
+          <BigButton tone="danger" icon="stop" s={S.stop} onClick={() => { stopDemo.current = true; stopSpeaking(); setDemoRunning(false) }} />
+        ) : (
+          <div className="flex flex-col items-center gap-3">
+            <SpeakerSwitch speaker={speaker} lang={profile.lang} disabled={busy} onChange={setSpeaker} />
+
+            <div className="grid w-full grid-cols-[3rem_1fr_3rem] items-center">
+              <button type="button" onClick={() => setShowType((v) => !v)} aria-pressed={showType} aria-label={`${S.typeInstead.ml} ${S.typeInstead.en}`} className={`flex h-12 w-12 items-center justify-center rounded-full ${showType ? 'bg-surface2 text-primary' : 'text-muted'}`}>
+                <Icon name="keyboard" size={24} />
               </button>
-              <div className="flex flex-col items-center gap-1">
+              <div className="relative flex justify-center">
+                <span className={`mic-glow ${isMe ? '' : 'mic-glow-soft'}`} aria-hidden="true" />
                 <button
                   type="button"
-                  onClick={() => (listening ? stopListening() : handleListen('worker'))}
+                  onClick={() => (listening ? stopListening() : handleListen(speaker))}
                   disabled={busy && !listening}
                   aria-pressed={listening}
-                  aria-label={listening ? `${S.stop.ml} ${S.stop.en}` : `${S.workerMic.ml} ${S.workerMic.en}`}
-                  className={`btn btn-primary relative flex h-24 w-24 items-center justify-center rounded-full ${listening ? 'mic-ring' : ''}`}
+                  aria-label={listening ? `${S.stop.ml} ${S.stop.en}` : isMe ? `${S.tapToSpeak.ml} ${S.tapToSpeak.en}` : `${CUSTOMER_TAP[profile.lang]} (${S.customerMic.en})`}
+                  className={`btn relative flex h-22 w-22 items-center justify-center rounded-full ${isMe ? 'btn-primary' : 'border-2 border-primary bg-surface text-primary'} ${listening ? 'mic-ring' : ''}`}
                 >
-                  {listening ? <Icon name="stop" size={40} /> : <Icon name="mic" size={44} />}
+                  <Icon name={listening ? 'stop' : 'mic'} size={listening ? 32 : 36} />
                 </button>
-                <Bi s={listening ? S.stop : S.workerMic} className="text-center" />
               </div>
-              <div className="flex w-28 flex-col items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => handleListen('customer')}
-                  disabled={busy}
-                  aria-label={`${CUSTOMER_TAP[profile.lang]} (${S.customerMic.en})`}
-                  className="btn btn-soft flex h-20 w-20 items-center justify-center rounded-full border-primary text-ink"
-                >
-                  <Icon name="mic" size={36} />
-                </button>
-                <span className="block text-center leading-tight">
-                  <span lang={profile.lang} className="block text-base font-semibold">{CUSTOMER_TAP[profile.lang]}</span>
-                  <span className="block text-xs text-muted">{S.customerMic.ml}</span>
-                </span>
-              </div>
+              <span aria-hidden="true" />
             </div>
-          )}
-          {showType && <TypeBox onSend={(side, text) => proceed(side, text)} disabled={busy} />}
-        </div>
+
+            <div role="status" className="flex min-h-12 items-center justify-center gap-2 text-center">
+              <Mascot mood={mood} size={22} />
+              {listening && interim
+                ? <p className="text-lg font-semibold">{interim}</p>
+                : caption
+                  ? <Bi s={caption} className="text-center" />
+                  : (
+                    <span className="block leading-snug">
+                      <span lang={profile.lang} className="block font-semibold">{CUSTOMER_TAP[profile.lang]}</span>
+                      <span className="block text-sm opacity-70">{S.customerTurn.ml} · {S.customerTurn.en}</span>
+                    </span>
+                  )}
+            </div>
+          </div>
+        )}
+        {showType && <TypeBox speaker={speaker} onSend={(text) => proceed(speaker, text)} disabled={busy} />}
       </div>
     </div>
   )
 }
 
-function Bars() {
+// Two-part switch above the mic: who the mic listens to. Changes only on a tap.
+function SpeakerSwitch({ speaker, lang, disabled, onChange }) {
+  const opts = [
+    { side: 'worker', ml: S.me.ml, sub: `${S.me.en} · മലയാളം` },
+    { side: 'customer', ml: S.customerMic.ml, sub: `${S.customerMic.en} · ${LANG_NAMES[lang].en}` },
+  ]
   return (
-    <span className="flex h-10 items-center gap-1.5" aria-hidden="true">
-      {[0, 0.15, 0.3, 0.15, 0].map((d, i) => <span key={i} className="bar block h-full w-1.5 rounded-full bg-on-primary" style={{ animationDelay: `${d}s` }} />)}
-    </span>
-  )
-}
-
-// The trade's first few reviewed phrases, so an empty screen already offers something to say.
-function QuickPhrases({ profile, disabled, onPick }) {
-  const phrases = phrasesForTrade(profile.trade).slice(0, 3)
-  if (!phrases.length) return null
-  return (
-    <div className="flex flex-col gap-2 pt-2">
-      <p className="px-1 text-sm text-muted">{S.quickSay.ml} · {S.quickSay.en}</p>
-      {phrases.map((p) => (
-        <button key={p.id} type="button" disabled={disabled} onClick={() => onPick(p.ml)} className="btn btn-soft flex min-h-16 items-center gap-3 rounded-[22px] px-4 py-3 text-left">
-          <Icon name="speaker" size={24} className="shrink-0 text-link" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-lg font-semibold leading-snug">{p.ml}</span>
-            <span className="block text-sm text-muted">{p[profile.lang]}</span>
-          </span>
-        </button>
-      ))}
+    <div role="radiogroup" aria-label={`${S.whoSpeaks.ml} ${S.whoSpeaks.en}`} className="grid w-full grid-cols-2 gap-1 rounded-2xl bg-bg p-1">
+      {opts.map((o) => {
+        const on = speaker === o.side
+        return (
+          <button
+            key={o.side}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            disabled={disabled}
+            onClick={() => onChange(o.side)}
+            className={`flex min-h-14 flex-col items-center justify-center rounded-xl px-2 leading-tight transition-colors ${on ? 'bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)] ring-1 ring-line' : 'text-muted'}`}
+          >
+            <span className="text-base font-semibold">{o.ml}</span>
+            <span className="text-xs">{o.sub}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
 
-function Bubble({ m, onRepeat, onSlow, onThumbs }) {
+// What an empty screen says: a "language bridge" (what goes in, what comes out), then three phrases to tap.
+function Intro({ profile, disabled, onPick }) {
+  const phrases = phrasesForTrade(profile.trade).slice(0, 3)
+  return (
+    <div className="flex flex-col gap-5 pt-1">
+      <div className="bridge relative overflow-hidden rounded-3xl border border-line p-5">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+          <Icon name={TRADE_ICON[profile.trade]} size={16} className="text-primary" />
+          {TRADE_NAMES[profile.trade].ml} · {TRADE_NAMES[profile.trade].en}
+        </p>
+        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-end gap-3">
+          <div>
+            <p className="text-xs text-muted">{S.me.ml} · {S.me.en}</p>
+            <p className="text-[1.75rem] font-semibold leading-tight">മലയാളം</p>
+          </div>
+          <svg width="44" height="16" viewBox="0 0 44 16" className="mb-3 text-gold" aria-hidden="true">
+            <path d="M1 8h40M34 2l7 6-7 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <div className="text-right">
+            <p className="text-xs text-muted">{S.customerMic.ml} · {S.customerMic.en}</p>
+            <p lang={profile.lang} className="text-[1.75rem] font-semibold leading-tight">{NATIVE_NAME[profile.lang]}</p>
+          </div>
+        </div>
+        <p className="mt-4 border-t border-rule pt-3 text-sm text-muted">
+          {S.youSpeak.ml} {S.customerHears.ml}: {LANG_NAMES[profile.lang].ml}.
+        </p>
+      </div>
+      {phrases.length > 0 && (
+        <div>
+          <p className="px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-muted">{S.quickSay.ml} · {S.quickSay.en}</p>
+          <div className="divide-y divide-rule overflow-hidden rounded-2xl border border-line bg-surface">
+            {phrases.map((p) => (
+              <button key={p.id} type="button" disabled={disabled} onClick={() => onPick(p.ml)} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-surface2 disabled:opacity-45">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface2 text-primary">
+                  <Icon name="speaker" size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold leading-snug">{p.ml}</span>
+                  <span lang={profile.lang} className="block text-sm text-muted">{p[profile.lang]}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Bubble({ m, lang, onRepeat, onSlow, onThumbs, onWrong }) {
   const mine = m.side === 'worker'
+  const who = mine ? `${S.me.ml} · ${S.me.en}` : `${S.customerMic.ml} · ${LANG_NAMES[lang].en}`
   const chip = (n, i) => {
     const tone = m.blocked ? 'bg-danger-bg text-danger' : m.nums.status === 'unverified' ? 'bg-surface2 text-ink' : 'bg-success-bg text-success'
     return (
-      <span key={i} className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-base font-bold ${tone}`}>
-        <Icon name={m.blocked ? 'alert' : 'check'} size={16} strokeWidth={3} />{n}
+      <span key={i} className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-semibold tabular-nums ${tone}`}>
+        <Icon name={m.blocked ? 'alert' : 'check'} size={14} strokeWidth={2.5} />{n}
       </span>
     )
   }
   return (
     <div className={`enter flex ${mine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[90%] p-4 ${mine ? 'rounded-[28px] rounded-br-lg bg-primary text-on-primary' : 'rounded-[28px] rounded-bl-lg border-2 border-line bg-surface text-ink'} ${m.blocked ? 'ring-4 ring-danger' : ''}`}>
-        <p className="text-base opacity-85">{m.src}</p>
+      <div className={`max-w-[88%] rounded-2xl px-4 pb-2 pt-3 ${mine ? 'rounded-br-md bg-surface2' : 'rounded-bl-md border border-line bg-surface'} ${m.blocked ? 'ring-2 ring-danger' : ''}`}>
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-muted"><span className={`h-1.5 w-1.5 rounded-full ${mine ? 'bg-primary' : 'bg-gold'}`} aria-hidden="true" />{who}</p>
+        <p className="mt-1 text-sm text-muted">{m.src}</p>
         {m.moderated
-          ? <div className="mt-2"><Bi s={S[m.moderated]} mlClass="text-lg" /></div>
-          : <p className="mt-1 text-2xl font-bold leading-snug">{m.blocked ? '—' : m.tgt}</p>}
-        {m.nums.source.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{m.nums.source.map(chip)}</div>}
-        {m.via === 'phrasebank' && !m.blocked && <p className="mt-2 flex items-center gap-1 text-sm opacity-85"><Icon name="check" size={14} strokeWidth={3} /> {'phrase bank'}</p>}
+          ? <div className="mt-1"><Bi s={S[m.moderated]} mlClass="text-lg" /></div>
+          : <p className="mt-0.5 text-xl font-semibold leading-snug">{m.blocked ? '—' : m.tgt}</p>}
+        {m.nums.source.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{m.nums.source.map(chip)}</div>}
         {!m.blocked && (
-          <div className="mt-3 flex gap-2">
-            <BubbleAction onClick={onRepeat} label={`${S.repeat.ml} ${S.repeat.en}`} mine={mine}><Icon name="speaker" size={24} /></BubbleAction>
-            <BubbleAction onClick={onSlow} label={`${S.slower.ml} ${S.slower.en}`} mine={mine}><span className="text-base font-bold">{S.slower.ml}</span></BubbleAction>
-            <BubbleAction onClick={onThumbs} label="Report a problem" mine={mine}><Icon name="thumbdown" size={22} /></BubbleAction>
+          <div className="-mx-2 mt-1 flex items-center">
+            <BubbleAction onClick={onRepeat} label={`${S.repeat.ml} ${S.repeat.en}`}><Icon name="speaker" size={20} /></BubbleAction>
+            <BubbleAction onClick={onSlow} label={`${S.slower.ml} ${S.slower.en}`}><span className="text-sm font-semibold">{S.slower.ml}</span></BubbleAction>
+            <BubbleAction onClick={onWrong} label={`${S.wrongSpeaker.ml} ${S.wrongSpeaker.en}`}><span className="text-sm font-semibold">{S.wrongSpeaker.ml}</span></BubbleAction>
+            <BubbleAction onClick={onThumbs} label="Report a problem"><Icon name="thumbdown" size={18} /></BubbleAction>
           </div>
         )}
       </div>
@@ -356,9 +409,9 @@ function Bubble({ m, onRepeat, onSlow, onThumbs }) {
   )
 }
 
-function BubbleAction({ children, onClick, label, mine }) {
+function BubbleAction({ children, onClick, label }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className={`flex min-h-14 min-w-14 items-center justify-center rounded-full px-3 ${mine ? 'bg-on-primary/15' : 'bg-surface2'}`}>
+    <button type="button" onClick={onClick} aria-label={label} className="flex h-12 min-w-12 items-center justify-center rounded-full px-2 text-muted active:bg-bg">
       {children}
     </button>
   )
@@ -369,41 +422,38 @@ function OfflinePhrases({ profile, onSay }) {
   const phrases = phrasesForTrade(profile.trade)
   const [open, setOpen] = useState(null)
   return (
-    <div className="enter max-h-80 overflow-y-auto rounded-[26px] border-2 border-line bg-surface p-2">
-      <p className="px-3 py-1 text-sm text-muted">{S.offline.ml} / {S.offline.en}</p>
-      {phrases.map((p) => (
-        <div key={p.id}>
-          <button type="button" className="min-h-16 w-full rounded-2xl px-3 py-2 text-left text-lg active:bg-surface2" onClick={() => { setOpen(open === p.id ? null : p.id); onSay(p[profile.lang], profile.lang) }}>
-            <span className="block">{p.ml}</span>
-            <span className="block text-sm text-muted">{p.en}</span>
-          </button>
-          {open === p.id && <p className="enter mx-2 mb-2 rounded-2xl bg-surface2 p-3 text-2xl font-bold">{p[profile.lang]}</p>}
-        </div>
-      ))}
+    <div className="enter max-h-80 overflow-y-auto rounded-2xl border border-line bg-surface">
+      <p className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted">{S.offline.ml} · {S.offline.en}</p>
+      <div className="divide-y divide-rule">
+        {phrases.map((p) => (
+          <div key={p.id}>
+            <button type="button" className="min-h-14 w-full px-4 py-2.5 text-left active:bg-surface2" onClick={() => { setOpen(open === p.id ? null : p.id); onSay(p[profile.lang], profile.lang) }}>
+              <span className="block">{p.ml}</span>
+              <span className="block text-sm text-muted">{p.en}</span>
+            </button>
+            {open === p.id && <p className="enter mx-3 mb-3 rounded-xl bg-surface2 p-3 text-xl font-semibold">{p[profile.lang]}</p>}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
 
 // Fallback for browsers without speech recognition, and for testing without a microphone.
-function TypeBox({ onSend, disabled }) {
+// It types for whoever the speaker switch is set to.
+function TypeBox({ speaker, onSend, disabled }) {
   const [text, setText] = useState('')
-  const [side, setSide] = useState('worker')
   const submit = (e) => {
     e.preventDefault()
     if (!text.trim()) return
-    onSend(side, text.trim())
+    onSend(text.trim())
     setText('')
   }
+  const who = speaker === 'worker' ? S.me : S.customerMic
   return (
-    <form onSubmit={submit} className="enter flex flex-col gap-2 rounded-[26px] border-2 border-line bg-surface p-3">
-      <div className="grid grid-cols-2 gap-2 text-base">
-        <label className="flex min-h-12 items-center gap-2"><input type="radio" checked={side === 'worker'} onChange={() => setSide('worker')} /> <span>{S.workerMic.ml}<span className="block text-xs text-muted">{S.workerMic.en}</span></span></label>
-        <label className="flex min-h-12 items-center gap-2"><input type="radio" checked={side === 'customer'} onChange={() => setSide('customer')} /> <span>{S.customerMic.ml}<span className="block text-xs text-muted">{S.customerMic.en}</span></span></label>
-      </div>
-      <div className="flex gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} className="min-h-16 min-w-0 flex-1 rounded-2xl border-2 border-line bg-bg px-4 text-xl text-ink" aria-label="Message" />
-        <button type="submit" disabled={disabled || !text.trim()} className="btn btn-primary flex min-h-16 min-w-16 items-center justify-center rounded-2xl" aria-label={`${S.send.ml} ${S.send.en}`}><Icon name="send" size={26} /></button>
-      </div>
+    <form onSubmit={submit} className="enter mt-3 flex gap-2">
+      <input value={text} onChange={(e) => setText(e.target.value)} className="min-h-14 min-w-0 flex-1 rounded-xl border border-line bg-surface px-4 text-lg text-ink" aria-label={`${who.ml} ${who.en}: ${S.typeInstead.en}`} placeholder={`${who.ml} · ${S.typeInstead.ml}`} />
+      <button type="submit" disabled={disabled || !text.trim()} className="btn btn-primary flex h-14 w-14 items-center justify-center rounded-xl" aria-label={`${S.send.ml} ${S.send.en}`}><Icon name="send" size={22} /></button>
     </form>
   )
 }
