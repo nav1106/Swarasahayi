@@ -25,6 +25,10 @@
   --c-danger: #A3261D;
   --c-danger-bg: #F8E2DD;
   --c-link: #8E4210;
+  --c-bar: #1E1914; /* the floating dark bar */
+  --c-on-bar: #F7F3EC;
+  --c-bar-muted: #B3A797;
+  --c-bar-edge: #1E1914;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -48,6 +52,10 @@
   --c-danger: #FF9A8A;
   --c-danger-bg: #3A1D18;
   --c-link: #F3A262;
+  --c-bar: #2E2822;
+  --c-on-bar: #F2ECE3;
+  --c-bar-muted: #B3A797;
+  --c-bar-edge: #75695B; /* the bar is close to the dark page, so it needs a visible edge */
   color-scheme: dark;
 }
 
@@ -68,6 +76,9 @@
   --color-danger: var(--c-danger);
   --color-danger-bg: var(--c-danger-bg);
   --color-link: var(--c-link);
+  --color-bar: var(--c-bar);
+  --color-on-bar: var(--c-on-bar);
+  --color-bar-muted: var(--c-bar-muted);
   --font-sans: 'Anek Malayalam Variable', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Tamil', system-ui, sans-serif;
 }
 
@@ -102,13 +113,16 @@ button, input { font-family: inherit; }
 .btn-soft:active { background: var(--c-surface2); }
 .btn:disabled { opacity: .45; transform: none; }
 
-/* ---------- Talk details: warmth through light, not decoration ---------- */
+/* ---------- Warm wash on feature cards: warmth through light, not decoration ---------- */
 .bridge { background: linear-gradient(160deg, color-mix(in oklab, var(--c-primary) 9%, var(--c-surface)), var(--c-surface) 60%); }
-.dock { box-shadow: 0 -1px 0 var(--c-rule), 0 -12px 32px -12px rgb(60 30 0 / .12); }
-:root[data-theme="dark"] .dock { box-shadow: 0 -1px 0 var(--c-rule), 0 -12px 32px -12px rgb(0 0 0 / .6); }
-.mic-glow { position: absolute; left: 50%; top: 50%; width: 136px; height: 136px; translate: -50% -50%; border-radius: 9999px; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--c-primary) 26%, transparent), transparent); }
-.mic-glow-soft { opacity: .45; }
+
+/* ---------- Floating bar: a dark pill at the bottom with the main action raised in the middle ---------- */
+.bar { background: var(--c-bar); color: var(--c-on-bar); border: 1px solid var(--c-bar-edge); box-shadow: 0 10px 30px -10px rgb(30 20 10 / .45); }
+/* The raised button sits in a notch: a ring in the page colour cuts it out of the bar. */
+.notch { box-shadow: 0 0 0 6px var(--c-bg); }
+
+/* ---------- Hero: the full-colour welcome that curves into the page ---------- */
+.hero { background: var(--c-primary); color: var(--c-on-primary); }
 
 /* ---------- Motion ---------- */
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

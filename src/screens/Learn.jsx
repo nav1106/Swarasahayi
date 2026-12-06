@@ -137,6 +137,14 @@ export default function Learn({ profile, onBack }) {
   const done = progress[phrase.id]?.passed
   const outOfTries = !result?.passed && tries >= MAX_TRIES
   const mood = listening ? 'listening' : result?.passed ? 'happy' : result ? 'oops' : 'idle'
+
+  // The raised button does the next thing: say it, or move on once passed or out of tries.
+  const canNext = result?.passed || outOfTries || done
+  const action = canNext
+    ? { icon: 'play', s: S.next, onClick: next, disabled: false }
+    : speechSupported()
+      ? { icon: 'mic', s: listening ? S.listening : S.sayIt, onClick: attempt, disabled: listening }
+      : { icon: 'check', s: S.iSaidIt, onClick: () => { record(phrase.id, { passed: true }); setResult({ passed: true, score: 1, heard: '' }) }, disabled: false }
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <Header
@@ -157,9 +165,10 @@ export default function Learn({ profile, onBack }) {
           <p className="mt-3 inline-block rounded-lg bg-surface2 px-3 py-1 text-lg text-link">{phrase.pron}</p>
         </div>
 
-        <div className="flex items-center gap-2 px-1" role="status">
-          <Mascot mood={mood} size={22} />
-          {listening ? <Bi s={S.listening} /> : result ? <Bi s={result.passed ? S.great : S.tryAgain} /> : <Bi s={S.sayIt} />}
+        {/* What happened, only while listening or after an attempt; the next step is named above the bar. */}
+        <div className="flex min-h-10 items-center gap-2 px-1" role="status">
+          {(listening || result) && <Mascot mood={mood} size={22} />}
+          {listening ? <Bi s={S.listening} /> : result ? <Bi s={result.passed ? S.great : S.tryAgain} /> : null}
         </div>
 
         {result && (result.heard || !result.passed) && (
@@ -177,19 +186,34 @@ export default function Learn({ profile, onBack }) {
         <Banner banner={banner} />
       </div>
 
-      <div className="dock z-10 shrink-0 rounded-t-[28px] bg-surface px-4 pb-5 pt-4">
-        <div className="grid grid-cols-2 gap-2">
-          <BigButton tone="soft" icon="speaker" s={S.hear} onClick={() => hear()} />
-          {(result?.passed || outOfTries || done) ? (
-            <BigButton icon="play" s={S.next} onClick={next} />
-          ) : speechSupported() ? (
-            <BigButton icon="mic" s={listening ? S.listening : S.sayIt} disabled={listening || outOfTries || result?.passed} onClick={attempt} />
-          ) : (
-            <BigButton icon="check" s={S.iSaidIt} onClick={() => { record(phrase.id, { passed: true }); setResult({ passed: true, score: 1, heard: '' }) }} />
-          )}
+      <div className="z-10 shrink-0 px-4 pb-4">
+        <p className="mb-10 text-center text-sm font-semibold">{action.s.ml} <span className="font-normal text-muted">· {action.s.en}</span></p>
+        <div className="bar relative grid h-[72px] grid-cols-[1fr_6.5rem_1fr] items-center rounded-full px-3">
+          <BarButton icon="speaker" s={S.hear} onClick={() => hear()} />
+          <span aria-hidden="true" />
+          <BarButton icon="speaker" s={S.slower} onClick={() => hear(0.6)} slow />
+          <button
+            type="button"
+            onClick={action.onClick}
+            disabled={action.disabled}
+            aria-label={`${action.s.ml} ${action.s.en}`}
+            className={`notch absolute left-1/2 top-0 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-on-primary active:scale-[.98] disabled:opacity-60 ${listening ? 'mic-ring' : ''}`}
+          >
+            <Icon name={action.icon} size={32} />
+          </button>
         </div>
       </div>
     </div>
+  )
+}
+
+function BarButton({ icon, s, onClick, slow }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={`${s.ml} ${s.en}`} className="mx-auto flex h-14 w-20 flex-col items-center justify-center rounded-2xl leading-none text-bar-muted active:bg-on-bar/15 active:text-on-bar">
+      <Icon name={icon} size={slow ? 18 : 22} />
+      <span className="mt-1 text-[11px] font-semibold">{s.ml}</span>
+      <span className="mt-0.5 text-[10px] opacity-80">{s.en}</span>
+    </button>
   )
 }
 

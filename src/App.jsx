@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react'
 import { load, save } from './lib/storage.js'
 import Welcome from './screens/Welcome.jsx'
+import Home from './screens/Home.jsx'
 import Talk from './screens/Talk.jsx'
 import Learn from './screens/Learn.jsx'
 import Settings from './screens/Settings.jsx'
 import { useTheme } from './ThemeToggle.jsx'
 import { initAi, useAi } from './lib/aiServer.js'
 
-// Talk is home. First run goes through Welcome; Learn and Settings open from Talk's header.
+// The landing page (Home) opens every time, with two choices: Talk and Learn. First run goes through Welcome.
 export default function App() {
   const [profile, setProfile] = useState(() => load('profile', null))
-  const root = profile ? 'talk' : 'welcome'
+  const root = profile ? 'home' : 'welcome'
   const [screen, setScreen] = useState(root)
   const [options, setOptions] = useState({})
   const [welcomeStep, setWelcomeStep] = useState(0)
@@ -32,7 +33,7 @@ export default function App() {
     const onPop = (e) => {
       const st = e.state
       setOptions(st?.options || {})
-      setScreen(st?.screen || (load('profile', null) ? 'talk' : 'welcome'))
+      setScreen(st?.screen || (load('profile', null) ? 'home' : 'welcome'))
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -43,8 +44,8 @@ export default function App() {
   const finishWelcome = (p) => {
     const first = !profile
     saveProfile(p)
-    // First run lands on Talk; a change made from Settings goes back to Settings.
-    if (first) go('talk', {}, true)
+    // First run lands on the landing page; a change made from Settings goes back to Settings.
+    if (first) go('home', {}, true)
     else back()
   }
   const openWelcome = (step) => { setWelcomeStep(step); go('welcome') }
@@ -54,15 +55,11 @@ export default function App() {
       {screen === 'welcome' && (
         <Welcome profile={profile} startStep={welcomeStep} onDone={finishWelcome} onCancel={back} />
       )}
+      {screen === 'home' && profile && (
+        <Home profile={profile} onTalk={() => go('talk')} onLearn={() => go('learn')} onSettings={() => go('settings')} />
+      )}
       {screen === 'talk' && profile && (
-        <Talk
-          key={options.demo ? 'demo' : 'talk'}
-          profile={profile}
-          options={options}
-          onSettings={() => go('settings')}
-          onLearn={() => go('learn')}
-          onBack={options.demo ? back : undefined}
-        />
+        <Talk key={options.demo ? 'demo' : 'talk'} profile={profile} options={options} onBack={back} />
       )}
       {screen === 'learn' && profile && <Learn profile={profile} onBack={back} />}
       {screen === 'settings' && profile && (

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { S, TRADE_NAMES, LANG_NAMES } from '../i18n.js'
 import { TRADES, LANGS } from '../lib/phrases.js'
 import { speak, stopSpeaking } from '../lib/speech.js'
-import { Bi, BigButton } from '../ui.jsx'
+import { Bi, BigButton, Hero } from '../ui.jsx'
 import { Icon, TRADE_ICON } from '../icons.jsx'
 import Mascot from '../Mascot.jsx'
 
@@ -32,31 +32,38 @@ export default function Welcome({ profile, startStep = 0, onDone, onCancel }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="kasavu" aria-hidden="true" />
-      <div className="flex h-14 items-center justify-between px-2">
-        {showBack ? (
-          <button type="button" onClick={back} aria-label="തിരികെ Back" className="flex h-12 w-12 items-center justify-center rounded-full text-ink active:bg-surface2">
-            <Icon name="back" size={24} />
-          </button>
-        ) : <span className="w-12" />}
-        {step > 0 && (
-          <div className="flex items-center gap-1.5" role="img" aria-label={`${S.step.en} ${step} / 3`}>
-            {[1, 2, 3].map((i) => (
-              <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-6 bg-primary' : i < step ? 'w-1.5 bg-primary/50' : 'w-1.5 bg-line'}`} />
-            ))}
+      {step > 0 && (
+        <>
+          <div className="kasavu" aria-hidden="true" />
+          <div className="flex h-14 items-center justify-between px-2">
+            {showBack ? (
+              <button type="button" onClick={back} aria-label="തിരികെ Back" className="flex h-12 w-12 items-center justify-center rounded-full text-ink active:bg-surface2">
+                <Icon name="back" size={24} />
+              </button>
+            ) : <span className="w-12" />}
+            {step > 0 && (
+              <div className="flex items-center gap-1.5" role="img" aria-label={`${S.step.en} ${step} / 3`}>
+                {[1, 2, 3].map((i) => (
+                  <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-6 bg-primary' : i < step ? 'w-1.5 bg-primary/50' : 'w-1.5 bg-line'}`} />
+                ))}
+              </div>
+            )}
+            <span className="w-12" />
           </div>
-        )}
-        <span className="w-12" />
-      </div>
+        </>
+      )}
 
       {step === 0 && (
-        <section key="s0" className="enter flex flex-1 flex-col px-6 pb-6" aria-label="Welcome">
-          <div className="flex flex-1 flex-col justify-center">
-            <Mascot mood="idle" size={56} />
-            <h1 className="mt-5 text-4xl font-semibold tracking-tight">{S.appName.ml}</h1>
-            <p className="mt-1 text-lg text-muted">{S.appName.en} · {S.tagline.en}</p>
-
-            <div className="bridge mt-8 rounded-3xl border border-line p-5">
+        <section key="s0" className="flex flex-1 flex-col" aria-label="Welcome">
+          <Hero>
+            <div className="enter px-6 pb-6 pt-14">
+              <Mascot size={52} onPrimary />
+              <h1 className="mt-4 text-[2.5rem] font-semibold leading-none tracking-tight">{S.appName.ml}</h1>
+              <p className="mt-2 text-lg opacity-85">{S.appName.en} · {S.tagline.en}</p>
+            </div>
+          </Hero>
+          <div className="flex flex-1 flex-col px-6 pb-6">
+            <div className="bridge rounded-3xl border border-line p-5">
               <p className="text-2xl font-semibold leading-tight">മലയാളം</p>
               <svg width="20" height="28" viewBox="0 0 20 28" className="my-2 ml-1 text-gold" aria-hidden="true">
                 <path d="M10 1v24M4 19l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -65,11 +72,10 @@ export default function Welcome({ profile, startStep = 0, onDone, onCancel }) {
                 {LANGS.map((l, i) => <span key={l} lang={l}>{i > 0 && <span className="text-muted"> · </span>}{NATIVE_NAME[l]}</span>)}
               </p>
             </div>
-
-            <p className="mt-6 text-lg leading-relaxed">{S.introLine.ml}</p>
+            <p className="mt-5 text-lg leading-relaxed">{S.introLine.ml}</p>
             <p className="mt-2 text-sm text-muted">{S.introLine.en}</p>
+            <BigButton icon="play" s={S.start} onClick={() => setStep(1)} className="mt-auto w-full" />
           </div>
-          <BigButton icon="play" s={S.start} onClick={() => setStep(1)} className="mt-6 w-full" />
         </section>
       )}
 

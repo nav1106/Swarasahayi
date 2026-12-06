@@ -36,7 +36,7 @@ const REPEAT_PROMPT = {
   ta: 'தயவுசெய்து மெதுவாக மீண்டும் சொல்லுங்கள்.',
 }
 
-export default function Talk({ profile, options, onSettings, onLearn, onBack }) {
+export default function Talk({ profile, options, onBack }) {
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState('idle') // idle | listening | working | speaking
   const [interim, setInterim] = useState('')
@@ -197,11 +197,8 @@ export default function Talk({ profile, options, onSettings, onLearn, onBack }) 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <Header
-        left={onBack
-          ? <BackButton onClick={onBack} />
-          : <HeaderIcon icon="gear" label={`${S.settings.ml} ${S.settings.en}`} onClick={onSettings} />}
+        left={<BackButton onClick={onBack} />}
         title={<div className="flex items-center justify-center gap-1.5"><Mascot size={20} /><span className="text-base font-semibold tracking-tight">{S.appName.ml}</span></div>}
-        right={!onBack && <HeaderIcon icon="book" label={`${S.learn.ml} ${S.learn.en}`} onClick={onLearn} />}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 [&>*]:shrink-0" aria-live="polite">
@@ -246,37 +243,13 @@ export default function Talk({ profile, options, onSettings, onLearn, onBack }) 
         <div ref={endRef} />
       </div>
 
-      <div className="dock z-10 shrink-0 rounded-t-[28px] bg-surface px-4 pb-5 pt-4">
+      <div className="z-10 shrink-0 px-4 pb-4 pt-2">
         {status === 'working' && <p className="sr-only" role="status">{S.working.en}</p>}
 
         {demoRunning ? (
           <BigButton tone="danger" icon="stop" s={S.stop} onClick={() => { stopDemo.current = true; stopSpeaking(); setDemoRunning(false) }} />
         ) : (
-          <div className="flex flex-col items-center gap-3">
-            <SpeakerSwitch speaker={speaker} lang={profile.lang} disabled={busy} onChange={setSpeaker} />
-
-            <div className="grid w-full grid-cols-[3rem_1fr_3rem] items-center">
-              <button type="button" onClick={() => setShowType((v) => !v)} aria-pressed={showType} aria-label={`${S.typeInstead.ml} ${S.typeInstead.en}`} className={`flex h-12 w-12 items-center justify-center rounded-full ${showType ? 'bg-surface2 text-primary' : 'text-muted'}`}>
-                <Icon name="keyboard" size={24} />
-              </button>
-              <div className="relative flex justify-center">
-                <span className={`mic-glow ${isMe ? '' : 'mic-glow-soft'}`} aria-hidden="true" />
-                <button
-                  type="button"
-                  onClick={() => (listening ? stopListening() : handleListen(speaker))}
-                  disabled={busy && !listening}
-                  aria-pressed={listening}
-                  aria-label={listening ? `${S.stop.ml} ${S.stop.en}` : isMe ? `${S.tapToSpeak.ml} ${S.tapToSpeak.en}` : `${CUSTOMER_TAP[profile.lang]} (${S.customerMic.en})`}
-                  className={`btn relative flex h-22 w-22 items-center justify-center rounded-full ${isMe ? 'btn-primary' : 'border-2 border-primary bg-surface text-primary'} ${listening ? 'mic-ring' : ''}`}
-                >
-                  <Icon name={listening ? 'stop' : 'mic'} size={listening ? 32 : 36} />
-                </button>
-              </div>
-              <button type="button" onClick={() => setShowOffline((v) => !v)} aria-pressed={showOffline} aria-label={`${S.allPhrases.ml} ${S.allPhrases.en} (${S.offlineSub.en})`} className={`flex h-12 w-12 items-center justify-center rounded-full ${showOffline ? 'bg-surface2 text-primary' : 'text-muted'}`}>
-                <Icon name="list" size={24} />
-              </button>
-            </div>
-
+          <>
             <div role="status" className="flex min-h-12 items-center justify-center gap-2 text-center">
               <Mascot mood={mood} size={22} />
               {listening && interim
@@ -290,18 +263,39 @@ export default function Talk({ profile, options, onSettings, onLearn, onBack }) 
                     </span>
                   )}
             </div>
-          </div>
+            <div className="mt-2"><SpeakerSwitch speaker={speaker} lang={profile.lang} disabled={busy} onChange={setSpeaker} /></div>
+            {showType && <TypeBox speaker={speaker} onSend={(text) => proceed(speaker, text)} disabled={busy} />}
+
+            {/* The floating bar: type on the left, phrases on the right, the mic raised in the middle. */}
+            <div className="bar relative mt-12 grid h-[72px] grid-cols-[1fr_6.5rem_1fr] items-center rounded-full px-3">
+              <BarButton icon="keyboard" s={S.typeShort} label={`${S.typeInstead.ml} ${S.typeInstead.en}`} active={showType} onClick={() => setShowType((v) => !v)} />
+              <span aria-hidden="true" />
+              <BarButton icon="list" s={S.phrasesShort} label={`${S.allPhrases.ml} ${S.allPhrases.en} (${S.offlineSub.en})`} active={showOffline} onClick={() => setShowOffline((v) => !v)} />
+              <button
+                type="button"
+                onClick={() => (listening ? stopListening() : handleListen(speaker))}
+                disabled={busy && !listening}
+                aria-pressed={listening}
+                aria-label={listening ? `${S.stop.ml} ${S.stop.en}` : isMe ? `${S.tapToSpeak.ml} ${S.tapToSpeak.en}` : `${CUSTOMER_TAP[profile.lang]} (${S.customerMic.en})`}
+                className={`notch absolute left-1/2 top-0 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-colors active:scale-[.98] disabled:opacity-60 ${isMe ? 'bg-primary text-on-primary' : 'border-2 border-primary bg-surface text-primary'} ${listening ? 'mic-ring' : ''}`}
+              >
+                <Icon name={listening ? 'stop' : 'mic'} size={listening ? 30 : 34} />
+              </button>
+            </div>
+          </>
         )}
-        {showType && <TypeBox speaker={speaker} onSend={(text) => proceed(speaker, text)} disabled={busy} />}
       </div>
     </div>
   )
 }
 
-function HeaderIcon({ icon, label, onClick }) {
+// One labelled control on the floating bar. Labels stay visible so no button is a guess.
+function BarButton({ icon, s, label, active, onClick }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="flex h-12 w-12 items-center justify-center rounded-full text-ink active:bg-surface2">
+    <button type="button" onClick={onClick} aria-pressed={active} aria-label={label} className={`mx-auto flex h-14 w-20 flex-col items-center justify-center rounded-2xl leading-none ${active ? 'bg-on-bar/15 text-on-bar' : 'text-bar-muted'}`}>
       <Icon name={icon} size={22} />
+      <span className="mt-1 text-[11px] font-semibold">{s.ml}</span>
+      <span className="mt-0.5 text-[10px] opacity-80">{s.en}</span>
     </button>
   )
 }
@@ -313,7 +307,7 @@ function SpeakerSwitch({ speaker, lang, disabled, onChange }) {
     { side: 'customer', ml: S.customerMic.ml, sub: `${S.customerMic.en} · ${LANG_NAMES[lang].en}` },
   ]
   return (
-    <div role="radiogroup" aria-label={`${S.whoSpeaks.ml} ${S.whoSpeaks.en}`} className="grid w-full grid-cols-2 gap-1 rounded-2xl bg-bg p-1">
+    <div role="radiogroup" aria-label={`${S.whoSpeaks.ml} ${S.whoSpeaks.en}`} className="grid w-full grid-cols-2 gap-1 rounded-2xl bg-surface2 p-1">
       {opts.map((o) => {
         const on = speaker === o.side
         return (
@@ -459,7 +453,7 @@ function TypeBox({ speaker, onSend, disabled }) {
   }
   const who = speaker === 'worker' ? S.me : S.customerMic
   return (
-    <form onSubmit={submit} className="enter mt-3 flex gap-2">
+    <form onSubmit={submit} className="enter mt-2 flex gap-2">
       <input value={text} onChange={(e) => setText(e.target.value)} className="min-h-14 min-w-0 flex-1 rounded-xl border border-line bg-surface px-4 text-lg text-ink" aria-label={`${who.ml} ${who.en}: ${S.typeInstead.en}`} placeholder={`${who.ml} · ${S.typeInstead.ml}`} />
       <button type="submit" disabled={disabled || !text.trim()} className="btn btn-primary flex h-14 w-14 items-center justify-center rounded-xl" aria-label={`${S.send.ml} ${S.send.en}`}><Icon name="send" size={22} /></button>
     </form>

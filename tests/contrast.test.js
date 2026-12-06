@@ -28,6 +28,7 @@ const PAIRS = [
   ['on-primary', 'primary'],
   ['success', 'success-bg'], ['danger', 'danger-bg'], ['ink', 'danger-bg'],
   ['link', 'bg'], ['link', 'surface'], ['link', 'surface2'],
+  ['on-bar', 'bar'], ['bar-muted', 'bar'],
 ]
 
 describe.each([['light', light], ['dark', dark]])('%s theme contrast', (_name, t) => {
@@ -38,7 +39,7 @@ describe.each([['light', light], ['dark', dark]])('%s theme contrast', (_name, t
     expect(ratio(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
   })
   // Card and button edges are how shapes stay visible outdoors (WCAG 1.4.11 asks 3:1 for UI boundaries).
-  it.each([['line', 'bg'], ['line', 'surface']])('%s on %s is a visible edge', (fg, bg) => {
+  it.each([['line', 'bg'], ['line', 'surface'], ['bar-edge', 'bg']])('%s on %s is a visible edge', (fg, bg) => {
     expect(ratio(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3)
   })
 })

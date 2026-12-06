@@ -4,7 +4,7 @@ Direction: **quiet instrument.** A calm, precise tool a worker is proud to show 
 
 ## Principles
 
-1. **One job per screen.** Talk is home. Learn and Settings sit behind one icon each.
+1. **One job per screen.** The landing page opens every time and offers exactly two labelled choices, Talk and Learn. Settings sits behind one icon on the landing page.
 2. **Say it, don't decorate it.** If something needs explaining, use one plain sentence, not an illustration or a mascot.
 3. **Malayalam first, English second.** Every label shows both: Malayalam on top, English as a smaller line at 70% opacity. Customer-facing text appears in the customer's own script.
 4. **Colour means "this is the action" or "this is active".** Saffron is never used for decoration.
@@ -25,8 +25,10 @@ Tokens live in `src/index.css` and are checked by `tests/contrast.test.js` (text
 | `gold` | `#B8893A` | `#CFA35A` | Kasavu band, bridge arrow, customer dot, stars |
 | `line` | `#958877` | `#75695B` | Edges of controls and cards (3:1) |
 | `rule` | `#DDD4C7` | `#332D26` | Quiet dividers inside lists, never the only edge of a control |
+| `bar` / `on-bar` / `bar-muted` | `#1E1914` / `#F7F3EC` / `#B3A797` | `#2E2822` / `#F2ECE3` / `#B3A797` | The floating dark bar and its labels |
+| `bar-edge` | `#1E1914` | `#75695B` | The bar's border (it needs one in dark mode to stand off the page) |
 
-The **kasavu band** (`.kasavu`) is a fine gold rule, 1px over 2px, at the top of every screen. It is the one Kerala touch; do not add more ornament.
+The **kasavu band** (`.kasavu`) is a fine gold rule, 1px over 2px, at the top of every screen except the two hero screens. It is the one Kerala touch; do not add more ornament.
 
 ## Type
 
@@ -39,11 +41,11 @@ The **kasavu band** (`.kasavu`) is a fine gold rule, 1px over 2px, at the top of
 ## Shape and depth
 
 - Radius: 16px for buttons and cards (`rounded-2xl`), 24px for feature cards (`rounded-3xl`), full for the mic and icon buttons.
+- **Hero (`Hero` in `ui.jsx`):** the landing page and the first-run welcome open with a full saffron block in `on-primary` text, ending in a soft wave into the page. Only these two screens use it.
 - Flat by default, with 1px `line` borders. Only two things are lifted:
-  - **Mic panel (`.dock`):** surface with 28px top corners and a soft upward shadow.
+  - **Floating bar (`.bar`):** a dark pill, 72px tall, floating above the page edge with a soft shadow. The main action (the mic in Talk, Say or Next in Learn) is an 80px circle raised half out of the bar, cut out by a 6px ring in the page colour (`.notch`). The side buttons always show an icon plus a Malayalam label and an English label.
   - **Selected segment:** surface plus a 1px ring and a hairline shadow.
 - **Warm wash (`.bridge`):** a faint saffron gradient in the top-left corner of feature cards (Talk intro, Welcome bridge, Learn progress and phrase).
-- **Mic glow (`.mic-glow`):** a soft radial saffron halo, full on "Me", 45% on "Customer".
 
 ## The flame mark
 
@@ -58,12 +60,13 @@ The **kasavu band** (`.kasavu`) is a fine gold rule, 1px over 2px, at the top of
 | happy | lifts once |
 | oops | dims |
 
-Sizes: 20px in the Talk header, 22px beside status captions, 56px on the first-run screen.
+Sizes: 20px in the Talk header, 22px beside status captions, 52px on the hero, where it is drawn in `on-primary` with a saffron core (`onPrimary`).
 
 ## Components
 
 - **Speaker switch:** a two-part segmented control above the mic, "ഞാൻ · Me" and "കസ്റ്റമർ · Customer · {language}". It changes **only on a tap**, never on its own.
-- **Mic:** 88px. On "Me" it is solid saffron; on "Customer" it is outlined saffron on surface, with "Tap to speak" in the customer's language below. While listening it shows a stop icon and two expanding 2px rings.
+- **Mic:** 80px, raised out of the floating bar. On "Me" it is solid saffron; on "Customer" it is outlined saffron on surface, and the caption above the switch reads "Tap to speak" in the customer's language. While listening it shows a stop icon and two expanding 2px rings.
+- **Landing choices:** two large cards (`rounded-3xl`), each with a 56px badge, a 24px Malayalam title, the English title and one line saying what it does. Talk's badge is the solid saffron mic; Learn's is a book inside its progress ring.
 - **Bubbles:**
   - Mine: right-aligned on `surface2`. Customer's: left-aligned on `surface` with a border.
   - Each starts with a 12px speaker label and a dot: saffron for me, gold for the customer.
@@ -85,9 +88,10 @@ Sizes: 20px in the Talk header, 22px beside status captions, 56px on the first-r
 
 | Screen | File | Holds |
 |---|---|---|
-| Welcome | `Welcome.jsx` | What it is (bridge: മലയാളം → English · हिन्दी · தமிழ்) → saving corrections → work → customer's language |
-| Talk (home) | `Talk.jsx` | Header (settings · flame + name · Learn), intro bridge and tap-to-say phrases, conversation, mic panel (type · mic · all phrases) |
-| Learn | `Learn.jsx` | Progress ring, level timeline with stars, phrase practice with Hear / Say in the mic panel |
+| Welcome | `Welcome.jsx` | Hero, then what it is (bridge: മലയാളം → English · हिन्दी · தமிழ்) → saving corrections → work → customer's language |
+| Landing (Home) | `Home.jsx` | Hero (settings · flame · name · trade and language chip), then two choices: Talk and Learn |
+| Talk | `Talk.jsx` | Header (back · flame + name), intro bridge and tap-to-say phrases, conversation, status, speaker switch, floating bar (type · mic · phrases) |
+| Learn | `Learn.jsx` | Progress ring, level timeline with stars, phrase practice with a floating bar (hear · Say/Next · slower) |
 | Settings | `Settings.jsx` | Work, customer language, theme, save corrections, demo, open-models status |
 
 ## Don'ts
@@ -95,4 +99,5 @@ Sizes: 20px in the Talk header, 22px beside status captions, 56px on the first-r
 - No cartoon faces, mascots with expressions, sparkles or confetti.
 - No dotted textures, heavy patterns, or more than one ornament (the kasavu band).
 - No second accent colour, gradients on buttons, or glassmorphism.
+- No unlabelled icon buttons for actions people have to discover. Icons alone are only for universal ones: back, settings, repeat, report.
 - Don't hide the speaker or let it change on its own.

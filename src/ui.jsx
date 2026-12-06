@@ -86,3 +86,15 @@ export function BackButton({ onClick }) {
     </button>
   )
 }
+
+// Full-colour welcome: saffron block that ends in a soft wave into the page.
+export function Hero({ children, className = '' }) {
+  return (
+    <div className={`hero relative ${className}`}>
+      {children}
+      <svg className="block h-10 w-full" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 18C60 2 120 2 195 16S330 34 390 14V40H0Z" fill="var(--c-bg)" />
+      </svg>
+    </div>
+  )
+}

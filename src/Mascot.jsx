@@ -2,9 +2,13 @@ import React from 'react'
 
 // The Swarasahayi mark: a lamp flame with no face. It also shows what the app is doing:
 // idle (still) | listening (breathes) | thinking (flickers) | speaking (sways) | happy (lifts once) | oops (dims)
-export default function Mascot({ mood = 'idle', size = 96, className = '' }) {
+// On the saffron hero the flame is drawn in the hero's text colour, with a saffron core.
+const ON_PRIMARY = { '--c-flame': 'var(--c-on-primary)', '--c-flame-core': 'var(--c-primary)', '--c-gold': 'var(--c-on-primary)' }
+
+export default function Mascot({ mood = 'idle', size = 96, className = '', onPrimary = false }) {
   return (
     <svg
+      style={onPrimary ? ON_PRIMARY : undefined}
       className={`mascot ${className}`}
       data-mood={mood}
       width={size * 0.8}
