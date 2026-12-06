@@ -188,7 +188,7 @@ export default function Learn({ profile, onBack }) {
 
       <div className="z-10 shrink-0 px-4 pb-4">
         <p className="mb-10 text-center text-sm font-semibold">{action.s.ml} <span className="font-normal text-muted">· {action.s.en}</span></p>
-        <div className="bar relative grid h-[72px] grid-cols-[1fr_6.5rem_1fr] items-center rounded-full px-3">
+        <div className="floatbar relative grid h-[72px] grid-cols-[1fr_6.5rem_1fr] items-center rounded-full px-3">
           <BarButton icon="speaker" s={S.hear} onClick={() => hear()} />
           <span aria-hidden="true" />
           <BarButton icon="speaker" s={S.slower} onClick={() => hear(0.6)} slow />

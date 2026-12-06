@@ -267,7 +267,7 @@ export default function Talk({ profile, options, onBack }) {
             {showType && <TypeBox speaker={speaker} onSend={(text) => proceed(speaker, text)} disabled={busy} />}
 
             {/* The floating bar: type on the left, phrases on the right, the mic raised in the middle. */}
-            <div className="bar relative mt-12 grid h-[72px] grid-cols-[1fr_6.5rem_1fr] items-center rounded-full px-3">
+            <div className="floatbar relative mt-12 grid h-[72px] grid-cols-[1fr_6.5rem_1fr] items-center rounded-full px-3">
               <BarButton icon="keyboard" s={S.typeShort} label={`${S.typeInstead.ml} ${S.typeInstead.en}`} active={showType} onClick={() => setShowType((v) => !v)} />
               <span aria-hidden="true" />
               <BarButton icon="list" s={S.phrasesShort} label={`${S.allPhrases.ml} ${S.allPhrases.en} (${S.offlineSub.en})`} active={showOffline} onClick={() => setShowOffline((v) => !v)} />

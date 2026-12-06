@@ -117,7 +117,7 @@ button, input { font-family: inherit; }
 .bridge { background: linear-gradient(160deg, color-mix(in oklab, var(--c-primary) 9%, var(--c-surface)), var(--c-surface) 60%); }
 
 /* ---------- Floating bar: a dark pill at the bottom with the main action raised in the middle ---------- */
-.bar { background: var(--c-bar); color: var(--c-on-bar); border: 1px solid var(--c-bar-edge); box-shadow: 0 10px 30px -10px rgb(30 20 10 / .45); }
+.floatbar { background: var(--c-bar); color: var(--c-on-bar); border: 1px solid var(--c-bar-edge); box-shadow: 0 10px 30px -10px rgb(30 20 10 / .45); }
 /* The raised button sits in a notch: a ring in the page colour cuts it out of the bar. */
 .notch { box-shadow: 0 0 0 6px var(--c-bg); }
 
@@ -133,8 +133,6 @@ button, input { font-family: inherit; }
   animation: ring 1.6s ease-out infinite;
 }
 .mic-ring::after { animation-delay: .8s; }
-@keyframes bars { 0%,100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
-.bar { transform-origin: center; animation: bars 0.9s ease-in-out infinite; }
 
 /* ---------- Flame mark: a faceless lamp flame whose motion shows the app's state ---------- */
 .mascot .flame { transform-box: fill-box; transform-origin: 50% 100%; transition: opacity .3s ease; }
