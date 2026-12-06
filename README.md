@@ -46,6 +46,35 @@ user repeat it and scores it. 80% passes (rounded down) unlock the next level.
 **Demo** plays a scripted conversation for the chosen trade. **Offline phrases** are tappable
 cards that need no network.
 
+## Open models (optional add-on)
+
+The default app is unchanged: `docker compose up` starts it with no keys and no extra services. For the open-source stack described in the pitch, there is an optional server in `ai-server/`:
+
+| Job | Model |
+| --- | --- |
+| Speech to text (Malayalam, Hindi, Tamil) | AI4Bharat IndicConformer; Whisper for English (IndicConformer has no English) |
+| Translation, any pair directly (no English pivot) | AI4Bharat IndicTrans2 |
+| Voice (Malayalam, Hindi, Tamil, English) | AI4Bharat Indic Parler-TTS |
+| Vector search (RAG) over the reviewed phrase bank | multilingual-e5-small, cosine similarity |
+| LLM: safety second opinion and Learn coaching hints | Ollama, default `qwen2.5:1.5b` |
+
+How it fits: the app asks `/ai/health` on start. If the server answers, the "Open models on" chip shows on Home and each service the server has is used; if it does not answer, or any call fails, the app quietly uses the browser services and the offline phrase bank as before.
+
+- RAG: a sentence is first searched against the reviewed phrases. A near-copy (similarity 0.90 or more) with the same numbers reuses the human-reviewed translation; otherwise the nearest phrases are returned as grounding and IndicTrans2 translates. A different price never reuses a reviewed sentence.
+- The keyword safety filter stays authoritative. The LLM can only add a refusal, and if it is slow or down the filter alone decides.
+- Number checks still run on every model translation.
+
+Run it:
+
+```
+ollama pull qwen2.5:1.5b            # on the host, for the LLM features
+docker compose --profile ai up --build
+```
+
+The first start downloads several GB of models into the `ai-models` volume. Some Hugging Face models ask you to accept terms; if so, put a token in `.env` as `HF_TOKEN`. A GPU is not required but CPU is slow (translation and voice can take seconds per sentence). Set `ENABLE_TTS=0` (or ASR/MT/RAG/LLM) to switch single services off.
+
+Test without any model download: `cd ai-server && pip install -r requirements.txt pytest && FAKE_MODELS=1 pytest`. Fake mode uses tiny stand-ins to test the API contract only; it says nothing about translation or speech quality, which still needs review by native speakers.
+
 ## Failure handling
 
 | Situation | What happens |

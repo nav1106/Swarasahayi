@@ -20,7 +20,7 @@ function ProgressRing({ value, total }) {
   )
 }
 
-export default function Home({ profile, theme, onTalk, onLearn, onDemo, onOffline, onChange }) {
+export default function Home({ profile, theme, ai, onTalk, onLearn, onDemo, onOffline, onChange }) {
   const progress = load('progress', {})[profile.trade] || {}
   const totals = LEVELS.reduce((a, lv) => {
     const s = levelStats(profile.trade, lv, progress)
@@ -53,6 +53,12 @@ export default function Home({ profile, theme, onTalk, onLearn, onDemo, onOfflin
         </button>
       </div>
 
+      {ai?.online && (
+        <p className="mx-5 mt-3 rounded-2xl bg-surface2 px-3 py-1 text-sm text-link" data-testid="ai-chip">
+          Open models on{ai.fake ? ' (test mode)' : ''}
+        </p>
+      )}
+
       <div className="flex flex-col gap-3 px-5 pb-4 pt-3">
         <button type="button" onClick={onTalk} className="btn btn-primary enter relative flex min-h-28 items-center gap-4 overflow-hidden rounded-[28px] p-4 text-left">
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-on-primary text-primary"><Icon name="mic" size={40} /></span>
@@ -76,7 +82,6 @@ export default function Home({ profile, theme, onTalk, onLearn, onDemo, onOfflin
           </button>
         </div>
       </div>
-
     </div>
   )
 }

@@ -10,3 +10,30 @@ services:
     ports:
       - "3000:3000"
     restart: unless-stopped
+
+  # Optional open models: IndicConformer + Whisper (speech to text), IndicTrans2 (translation),
+  # Indic Parler-TTS (voice), multilingual-e5 (vector search over the phrase bank), Ollama LLM.
+  # Start with:  docker compose --profile ai up --build
+  # The plain `docker compose up` does not build or start this.
+  ai-server:
+    profiles: ["ai"]
+    build:
+      context: .
+      dockerfile: ai-server/Dockerfile
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:1.5b}
+      ENABLE_ASR: ${ENABLE_ASR:-1}
+      ENABLE_MT: ${ENABLE_MT:-1}
+      ENABLE_TTS: ${ENABLE_TTS:-1}
+      ENABLE_RAG: ${ENABLE_RAG:-1}
+      ENABLE_LLM: ${ENABLE_LLM:-1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ai-models:/models
+    restart: unless-stopped
+
+volumes:
+  ai-models:

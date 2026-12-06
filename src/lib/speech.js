@@ -1,9 +1,12 @@
+import { aiOn, aiTranscribe, aiSpeechAudio, markDown } from './aiServer.js'
+
 export const LANG_CODES = { ml: 'ml-IN', en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN' }
 
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null
 
-export const speechSupported = () => Boolean(Recognition)
-export const speakSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window
+const canRecord = () => typeof window !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined'
+export const speechSupported = () => Boolean(Recognition) || (aiOn('asr') && canRecord())
+export const speakSupported = () => (typeof window !== 'undefined' && 'speechSynthesis' in window) || aiOn('tts')
 
 export class SpeechError extends Error {
   constructor(code) {
@@ -14,7 +17,7 @@ export class SpeechError extends Error {
 
 // Listen once. Resolves with up to 3 alternatives; an empty list means nothing was heard.
 // Recording stops after `silenceMs` without new speech.
-export function listen(lang, { onInterim, onRecognizer, silenceMs = 3500, maxMs = 45000, firstWordMs = 10000 } = {}) {
+function listenBrowser(lang, { onInterim, onRecognizer, silenceMs = 3500, maxMs = 45000, firstWordMs = 10000 } = {}) {
   return new Promise((resolve, reject) => {
     if (!Recognition) return reject(new SpeechError('unsupported'))
     const rec = new Recognition()
@@ -58,6 +61,85 @@ export function listen(lang, { onInterim, onRecognizer, silenceMs = 3500, maxMs 
   })
 }
 
+// Open-model path: record the mic, stop after a pause (simple volume gate), send the clip to the AI server.
+// Same controller and result shape as the browser path, so the screens do not care which one ran.
+function listenServer(lang, { onRecognizer, silenceMs = 3500, maxMs = 45000, firstWordMs = 10000 } = {}) {
+  return new Promise((resolve, reject) => {
+    let stream, ctx, recorder, timer, cap
+    const chunks = []
+    let settled = false
+    const cleanup = () => { clearInterval(timer); clearTimeout(cap); stream?.getTracks().forEach((t) => t.stop()); ctx?.close?.().catch(() => {}) }
+    const fail = (e) => { if (settled) return; settled = true; cleanup(); reject(e) }
+    navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: true, echoCancellation: true } }).then((s) => {
+      stream = s
+      const Ctx = window.AudioContext || window.webkitAudioContext
+      ctx = new Ctx()
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = 1024
+      ctx.createMediaStreamSource(s).connect(analyser)
+      const buf = new Float32Array(analyser.fftSize)
+      recorder = new MediaRecorder(s)
+      recorder.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data) }
+      recorder.onstop = async () => {
+        cleanup()
+        if (settled) return
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
+        if (!heard || blob.size < 1500) { settled = true; return resolve({ alternatives: [] }) }
+        try {
+          const r = await aiTranscribe(blob, lang)
+          settled = true
+          resolve({ alternatives: r.text?.trim() ? [{ transcript: r.text.trim(), confidence: r.confidence ?? 0.9 }] : [] })
+        } catch (e) {
+          settled = true
+          markDown('asr')
+          reject(new SpeechError('network'))
+        }
+      }
+      onRecognizer?.({ stop: () => { if (recorder.state !== 'inactive') recorder.stop() } })
+      let heard = false
+      let lastLoud = Date.now()
+      const started = Date.now()
+      let floor = null
+      recorder.start()
+      timer = setInterval(() => {
+        analyser.getFloatTimeDomainData(buf)
+        const rms = Math.sqrt(buf.reduce((n, v) => n + v * v, 0) / buf.length)
+        if (floor === null) floor = rms
+        floor = Math.min(floor * 1.002 + 0.0001, rms || floor) // slow-moving background estimate
+        const loud = rms > Math.max(0.02, floor * 2.5)
+        if (loud) { heard = true; lastLoud = Date.now() }
+        const quiet = Date.now() - lastLoud
+        if ((heard ? quiet > silenceMs : Date.now() - started > firstWordMs) && recorder.state !== 'inactive') recorder.stop()
+      }, 100)
+      cap = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop() }, maxMs)
+    }).catch((e) => fail(new SpeechError(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'mic-denied' : 'aborted')))
+  })
+}
+
+// Prefer the open models when the AI server is up; if they fail mid-use, fall back to the browser's recogniser.
+export async function listen(lang, opts = {}) {
+  if (aiOn('asr') && canRecord()) {
+    try { return await listenServer(lang, opts) } catch (e) {
+      if (!(e instanceof SpeechError) || e.code !== 'network' || !Recognition) throw e
+    }
+  }
+  return listenBrowser(lang, opts)
+}
+
+let aiAudio = null
+async function speakServer(text, lang, rate) {
+  const blob = await aiSpeechAudio(text, lang, rate < 0.8)
+  const url = URL.createObjectURL(blob)
+  return new Promise((resolve) => {
+    const a = new Audio(url)
+    aiAudio = a
+    const end = (v) => { URL.revokeObjectURL(url); if (aiAudio === a) aiAudio = null; resolve(v) }
+    a.onended = () => end({ spoken: true })
+    a.onerror = () => end({ spoken: false, reason: 'error' })
+    a.play().catch(() => end({ spoken: false, reason: 'error' }))
+  })
+}
+
 function loadVoices() {
   return new Promise((resolve) => {
     const have = window.speechSynthesis.getVoices()
@@ -69,7 +151,10 @@ function loadVoices() {
 
 // Speak text. Resolves { spoken: false, reason: 'no-voice' } if the device has no voice for the language.
 export async function speak(text, lang, { rate = 0.95 } = {}) {
-  if (!speakSupported()) return { spoken: false, reason: 'unsupported' }
+  if (aiOn('tts')) {
+    try { const r = await speakServer(text, lang, rate); if (r.spoken) return r } catch { /* use the browser voice */ }
+  }
+  if (!('speechSynthesis' in window)) return { spoken: false, reason: 'unsupported' }
   const code = LANG_CODES[lang] || lang
   const voices = await loadVoices()
   const voice = voices.find((v) => v.lang.replace('_', '-').toLowerCase() === code.toLowerCase())
@@ -93,4 +178,7 @@ export async function speak(text, lang, { rate = 0.95 } = {}) {
   })
 }
 
-export const stopSpeaking = () => { if (speakSupported()) window.speechSynthesis.cancel() }
+export const stopSpeaking = () => {
+  try { aiAudio?.pause(); aiAudio = null } catch { /* nothing playing */ }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+}

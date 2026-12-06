@@ -4,6 +4,7 @@ import { lessonPhrases } from '../lib/phrases.js'
 import { LEVELS, MAX_TRIES, PASS_SCORE, isLevelUnlocked, levelStats, scoreAttempt } from '../lib/learn.js'
 import { listen, speak, speechSupported, stopSpeaking } from '../lib/speech.js'
 import { load, save } from '../lib/storage.js'
+import { aiTutor } from '../lib/aiServer.js'
 import { Bi, BigButton, Banner, Header, BackButton } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 import Mascot from '../Mascot.jsx'
@@ -49,6 +50,8 @@ export default function Learn({ profile, theme, onBack }) {
       if (passed) record(phrase.id, { passed: true, retry: false })
       else {
         if (used >= MAX_TRIES) record(phrase.id, { retry: true })
+        // Optional coaching hint from the open LLM; the screen works the same without it.
+        aiTutor(phrase.en, alternatives[0]?.transcript || '').then((hint) => { if (hint) setResult((r) => (r && !r.passed ? { ...r, hint } : r)) })
         await hear(0.6)
       }
     } catch (e) {
@@ -159,6 +162,7 @@ export default function Learn({ profile, theme, onBack }) {
         {result && (result.heard || !result.passed) && (
           <div className={`enter rounded-[24px] border-2 p-4 ${result.passed ? 'border-success bg-success-bg' : 'border-gold bg-surface2'}`}>
             {result.heard && <p className="text-lg">{S.heard.ml} <span className="text-sm text-muted">({S.heard.en})</span>: <span className="font-semibold">{result.heard}</span> · {Math.round(result.score * 100)}%</p>}
+            {result.hint && !result.passed && <p className="mt-2 text-base">{result.hint}</p>}
             {!result.passed && <p className="mt-1 text-sm text-muted">{tries}/{MAX_TRIES}</p>}
           </div>
         )}

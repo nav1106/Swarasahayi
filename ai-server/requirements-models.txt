@@ -1,0 +1,11 @@
+# Real open-source models. Installed by the Docker image; install yourself for a local run.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2
+torchaudio>=2.2
+transformers>=4.41,<5
+accelerate>=0.30
+sentencepiece
+sentence-transformers>=3.0
+soundfile
+IndicTransToolkit
+git+https://github.com/huggingface/parler-tts.git

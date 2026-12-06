@@ -6,6 +6,7 @@ import { decideAction } from '../lib/confidence.js'
 import { listen, speak, stopSpeaking, speechSupported } from '../lib/speech.js'
 import { phrasesForTrade } from '../lib/phrases.js'
 import { moderate, maskFlagged } from '../lib/moderation.js'
+import { aiModerate } from '../lib/aiServer.js'
 import { DEMOS } from '../lib/demos.js'
 import { appendFeedback } from '../lib/storage.js'
 import { Bi, BigButton, Banner, Header, BackButton } from '../ui.jsx'
@@ -76,6 +77,9 @@ export default function Talk({ profile, options, theme, onBack }) {
     setPending(null)
     const inCheck = moderate(text)
     if (!inCheck.ok) return refuse(side, text, inCheck.flagged, fromLang, toLang, 'moderated')
+    // Optional second opinion from the open LLM (catches what a word list cannot). Fails open.
+    const second = await aiModerate(text, fromLang)
+    if (second?.flag) return refuse(side, text, [], fromLang, toLang, 'moderated')
     try {
       const res = await translate(text, fromLang, toLang, { trade: profile.trade })
       const outCheck = moderate(res.text)

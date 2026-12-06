@@ -1,4 +1,5 @@
 import { findPhrase, normalizeManglish, applyGlossary } from './phrases.js'
+import { aiOn, aiTranslate } from './aiServer.js'
 
 export class TranslateError extends Error {
   constructor(code, message) {
@@ -43,6 +44,15 @@ export async function translate(text, from, to, { trade, fetchImpl } = {}) {
 
   const phrase = findPhrase(text, from, to, trade)
   if (phrase) return { text: phrase.target, via: 'phrasebank', verified: true }
+
+  // Open models (IndicTrans2 + RAG over the phrase bank), when the optional AI server is running.
+  // One direct hop for every pair, including Malayalam <-> Hindi/Tamil, so no English pivot is needed.
+  if (aiOn('mt')) {
+    try {
+      const r = await aiTranslate(from === 'ml' ? normalizeManglish(text) : text, from, to, trade)
+      if (r.text) return { text: r.text, via: 'model', verified: Boolean(r.reviewed), engine: r.engine, grounding: r.grounding }
+    } catch { /* fall through to the browser-side services */ }
+  }
 
   if (!f) throw new TranslateError('network', 'fetch unavailable')
   let prepared = from === 'ml' ? normalizeManglish(text) : text
