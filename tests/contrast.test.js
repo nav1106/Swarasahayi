@@ -37,4 +37,8 @@ describe.each([['light', light], ['dark', dark]])('%s theme contrast', (_name, t
   it.each(PAIRS)('%s on %s meets WCAG AA', (fg, bg) => {
     expect(ratio(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
   })
+  // Card and button edges are how shapes stay visible outdoors (WCAG 1.4.11 asks 3:1 for UI boundaries).
+  it.each([['line', 'bg'], ['line', 'surface']])('%s on %s is a visible edge', (fg, bg) => {
+    expect(ratio(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3)
+  })
 })

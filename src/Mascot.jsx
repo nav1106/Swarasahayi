@@ -65,7 +65,10 @@ export default function Mascot({ mood = 'idle', size = 96, className = '' }) {
       {mood === 'happy' && (
         <g fill="var(--c-gold)">
           {[[20, 30], [101, 24], [106, 62]].map(([x, y], i) => (
-            <path key={i} className="spark" style={{ animationDelay: `${i * 0.15}s` }} transform={`translate(${x} ${y})`} d="M0-7 L2-2 L7 0 L2 2 L0 7 L-2 2 L-7 0 L-2-2z" />
+            // Position on the group: the spark's CSS scale animation would otherwise replace the translate.
+            <g key={i} transform={`translate(${x} ${y})`}>
+              <path className="spark" style={{ animationDelay: `${i * 0.15}s` }} d="M0-7 L2-2 L7 0 L2 2 L0 7 L-2 2 L-7 0 L-2-2z" />
+            </g>
           ))}
         </g>
       )}

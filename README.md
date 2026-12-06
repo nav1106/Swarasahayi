@@ -111,7 +111,7 @@ Speech recognition and speech output use the browser's Web Speech API, behind sm
 
 ## Look and feel
 
-Warm sunset-amber and cream palette with a dark mode that follows the phone by default; the toggle (auto / light / dark) is on every screen and is remembered on the device. A small original lamp-flame mascot reacts while listening, thinking and speaking. Fonts are bundled, so the app looks the same offline.
+Warm sunset-amber and cream palette with a dark mode that follows the phone by default; a small toggle (auto / light / dark) sits in the corner of the start and home screens and is remembered on the device. A small original lamp-flame mascot reacts while listening, thinking and speaking. Fonts are bundled, so the app looks the same offline.
 
 ## Project layout
 

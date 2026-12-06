@@ -12,7 +12,6 @@ import { appendFeedback } from '../lib/storage.js'
 import { Bi, BigButton, Banner, Header, BackButton } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 import Mascot from '../Mascot.jsx'
-import ThemeToggle from '../ThemeToggle.jsx'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -20,6 +19,13 @@ const POLITE_PROMPT = {
   en: 'Please speak politely.',
   hi: 'कृपया सभ्य भाषा में बोलिए।',
   ta: 'தயவுசெய்து மரியாதையாகப் பேசுங்கள்.',
+}
+
+// The customer's mic is labelled in the customer's own language: they have never seen this phone before.
+const CUSTOMER_TAP = {
+  en: 'Tap to speak',
+  hi: 'बोलने के लिए दबाएँ',
+  ta: 'பேச தட்டவும்',
 }
 
 const REPEAT_PROMPT = {
@@ -180,7 +186,12 @@ export default function Talk({ profile, options, theme, onBack }) {
       <Header
         left={<BackButton onClick={onBack} />}
         title={<div><div className="text-lg font-semibold">{TRADE_NAMES[profile.trade].ml}</div><div className="text-sm text-muted">{TRADE_NAMES[profile.trade].en} → {LANG_NAMES[profile.lang].en}</div></div>}
-        right={<ThemeToggle pref={theme[0]} onChange={theme[1]} />}
+        right={!demoRunning && (
+          <button type="button" onClick={() => setShowOffline((v) => !v)} aria-pressed={showOffline} aria-label={`${S.offline.ml} ${S.offline.en}`} className={`flex min-h-14 flex-col items-center justify-center rounded-2xl px-2 leading-tight ${showOffline ? 'bg-primary text-on-primary' : 'text-link'}`}>
+            <Icon name="wifioff" size={24} />
+            <span className="text-xs font-semibold">{S.offline.ml.split(' ')[0]}</span>
+          </button>
+        )}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 [&>*]:shrink-0" aria-live="polite">
@@ -193,7 +204,7 @@ export default function Talk({ profile, options, theme, onBack }) {
         </div>
 
         {messages.length === 0 && !demoRunning && (
-          <p className="px-6 py-6 text-center text-muted"><Bi s={S.workerMic} /></p>
+          <QuickPhrases profile={profile} disabled={busy} onPick={(text) => proceed('worker', text, 'ml')} />
         )}
         {messages.map((m) => (
           <Bubble key={m.id} m={m} onRepeat={() => say(m.tgt, m.to)} onSlow={() => say(m.tgt, m.to, 0.6)} onThumbs={() => setFeedbackFor(m)} />
@@ -240,21 +251,15 @@ export default function Talk({ profile, options, theme, onBack }) {
         <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
           {status === 'working' && <p className="sr-only" role="status">{S.working.en}</p>}
 
-          {!demoRunning && (
-            <button type="button" onClick={() => setShowOffline((v) => !v)} aria-pressed={showOffline} className={`btn flex min-h-14 w-full items-center gap-3 rounded-[20px] px-4 py-1.5 text-left ${showOffline ? 'btn-primary' : 'btn-soft'}`}>
-              <Icon name="chat" size={26} className="shrink-0" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-base font-semibold leading-tight">{S.offline.ml}</span>
-                <span className="block text-xs opacity-80">{S.offline.en} · {S.offlineSub.en}</span>
-              </span>
-            </button>
-          )}
-
           {demoRunning ? (
             <BigButton tone="danger" icon="stop" s={S.stop} onClick={() => { stopDemo.current = true; stopSpeaking(); setDemoRunning(false) }} />
           ) : (
             <div className="flex items-end justify-between gap-2">
-              <DockSide icon="keyboard" s={S.typeInstead} active={showType} onClick={() => setShowType((v) => !v)} />
+              <button type="button" onClick={() => setShowType((v) => !v)} aria-pressed={showType} className={`flex min-h-16 w-16 flex-col items-center justify-center gap-0.5 self-center rounded-2xl leading-tight ${showType ? 'bg-primary text-on-primary' : 'text-link'}`}>
+                <Icon name="keyboard" size={26} />
+                <span className="text-xs font-semibold">{S.typeInstead.ml}</span>
+                <span className="sr-only">{S.typeInstead.en}</span>
+              </button>
               <div className="flex flex-col items-center gap-1">
                 <button
                   type="button"
@@ -268,7 +273,21 @@ export default function Talk({ profile, options, theme, onBack }) {
                 </button>
                 <Bi s={listening ? S.stop : S.workerMic} className="text-center" />
               </div>
-              <DockSide icon="person" s={S.customerMic} disabled={busy} onClick={() => handleListen('customer')} />
+              <div className="flex w-28 flex-col items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleListen('customer')}
+                  disabled={busy}
+                  aria-label={`${CUSTOMER_TAP[profile.lang]} (${S.customerMic.en})`}
+                  className="btn btn-soft flex h-20 w-20 items-center justify-center rounded-full border-primary text-ink"
+                >
+                  <Icon name="mic" size={36} />
+                </button>
+                <span className="block text-center leading-tight">
+                  <span lang={profile.lang} className="block text-base font-semibold">{CUSTOMER_TAP[profile.lang]}</span>
+                  <span className="block text-xs text-muted">{S.customerMic.ml}</span>
+                </span>
+              </div>
             </div>
           )}
           {showType && <TypeBox onSend={(side, text) => proceed(side, text)} disabled={busy} />}
@@ -286,12 +305,23 @@ function Bars() {
   )
 }
 
-function DockSide({ icon, s, onClick, disabled, active }) {
+// The trade's first few reviewed phrases, so an empty screen already offers something to say.
+function QuickPhrases({ profile, disabled, onPick }) {
+  const phrases = phrasesForTrade(profile.trade).slice(0, 3)
+  if (!phrases.length) return null
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={active} className={`btn flex min-h-20 w-24 flex-col items-center justify-center gap-1 rounded-[24px] px-1 py-2 text-center ${active ? 'bg-primary text-on-primary' : 'btn-soft'}`}>
-      <Icon name={icon} size={28} />
-      <Bi s={s} className="text-center text-sm" mlClass="text-base" enClass="text-xs" />
-    </button>
+    <div className="flex flex-col gap-2 pt-2">
+      <p className="px-1 text-sm text-muted">{S.quickSay.ml} · {S.quickSay.en}</p>
+      {phrases.map((p) => (
+        <button key={p.id} type="button" disabled={disabled} onClick={() => onPick(p.ml)} className="btn btn-soft flex min-h-16 items-center gap-3 rounded-[22px] px-4 py-3 text-left">
+          <Icon name="speaker" size={24} className="shrink-0 text-link" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-semibold leading-snug">{p.ml}</span>
+            <span className="block text-sm text-muted">{p[profile.lang]}</span>
+          </span>
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -317,7 +347,7 @@ function Bubble({ m, onRepeat, onSlow, onThumbs }) {
         {!m.blocked && (
           <div className="mt-3 flex gap-2">
             <BubbleAction onClick={onRepeat} label={`${S.repeat.ml} ${S.repeat.en}`} mine={mine}><Icon name="speaker" size={24} /></BubbleAction>
-            <BubbleAction onClick={onSlow} label={`${S.slower.ml} ${S.slower.en}`} mine={mine}><span className="text-base font-bold">0.6×</span></BubbleAction>
+            <BubbleAction onClick={onSlow} label={`${S.slower.ml} ${S.slower.en}`} mine={mine}><span className="text-base font-bold">{S.slower.ml}</span></BubbleAction>
             <BubbleAction onClick={onThumbs} label="Report a problem" mine={mine}><Icon name="thumbdown" size={22} /></BubbleAction>
           </div>
         )}

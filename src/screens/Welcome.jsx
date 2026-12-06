@@ -31,18 +31,17 @@ export default function Welcome({ profile, startStep = 0, onDone, theme }) {
     <div className="relative flex min-h-dvh flex-col overflow-hidden">
       <div className="weave weave-mask pointer-events-none absolute inset-x-0 top-0 h-72" aria-hidden="true" />
       <Kasavu />
-      <div className="relative flex justify-start px-4 pt-3">
+      {/* Compact header: the splash already did the big hello, so each step's question starts near the top. */}
+      <div className="relative flex items-center gap-3 pl-5 pr-3 pt-3">
+        <Mascot mood={talking ? 'speaking' : step === 2 ? 'happy' : 'idle'} size={56} />
+        <div className="flex-1">
+          <h1 className="font-hand text-3xl leading-tight text-ink">{S.namaskaram.ml}</h1>
+          <p className="text-sm text-muted">{S.appName.ml} · {S.tagline.en}</p>
+        </div>
         <ThemeToggle pref={theme[0]} onChange={theme[1]} />
       </div>
 
-      <div className="relative flex flex-col items-center px-6 pb-2 text-center">
-        <Mascot mood={talking ? 'speaking' : step === 2 ? 'happy' : 'idle'} size={118} />
-        <h1 className="font-hand mt-1 text-5xl leading-tight text-ink">{S.namaskaram.ml}</h1>
-        <p className="text-sm text-muted">{S.namaskaram.en}</p>
-        <p className="text-lg text-muted">{S.appName.ml} · {S.tagline.en}</p>
-      </div>
-
-      <div className="relative flex flex-1 flex-col gap-4 px-5 pb-8 pt-3">
+      <div className="relative flex flex-1 flex-col gap-3 px-5 pb-6 pt-4">
         <div className="flex items-center justify-center gap-2" role="img" aria-label={`${S.step.en} ${step + 1} / 3`}>
           {[0, 1, 2].map((i) => (
             <span key={i} className={`h-3 rounded-full transition-all ${i === step ? 'w-9 bg-primary' : i < step ? 'w-3 bg-gold' : 'w-3 bg-line'}`} />
@@ -51,14 +50,24 @@ export default function Welcome({ profile, startStep = 0, onDone, theme }) {
 
         {step === 0 && (
           <section key="s0" className="enter flex flex-col gap-4" aria-label="Consent">
-            <div className="rounded-[28px] border-2 border-line bg-surface p-5">
-              <p className="text-2xl font-semibold leading-snug">{S.consent.ml}</p>
-              <p className="mt-2 text-base text-muted">{S.consent.en}</p>
-              <BigButton tone="soft" icon="speaker" s={S.listenNotice} onClick={playNotice} className="mt-4 w-full" />
+            {/* What happens to the voice: information only, nothing to decide here. */}
+            <div className="rounded-[28px] border-2 border-line bg-surface p-4">
+              <div className="flex items-start gap-3">
+                <p className="flex-1 text-lg font-semibold leading-snug">{S.consent.ml}</p>
+                <button type="button" onClick={playNotice} aria-label={`${S.listenNotice.ml} ${S.listenNotice.en}`} className="btn btn-soft flex h-14 w-14 shrink-0 items-center justify-center rounded-full">
+                  <Icon name="speaker" size={26} />
+                </button>
+              </div>
+              <p className="mt-2 text-sm text-muted">{S.consent.en}</p>
               {noVoice && <p className="mt-2 text-sm text-muted">{S.noVoice.ml} / {S.noVoice.en}</p>}
             </div>
+            {/* The one real choice, asked on its own so "no" cannot read as "no to the app". */}
+            <div className="mt-1">
+              <Bi s={S.saveQ} mlClass="text-xl" />
+              <p className="mt-1 text-sm text-muted">{S.eitherWay.ml} {S.eitherWay.en}</p>
+            </div>
             <BigButton icon="check" s={S.allow} onClick={() => choose(true)} />
-            <BigButton tone="soft" icon="lock" s={S.deny} onClick={() => choose(false)} />
+            <BigButton tone="soft" icon="close" s={S.deny} onClick={() => choose(false)} />
           </section>
         )}
 

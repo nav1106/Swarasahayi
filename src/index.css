@@ -17,7 +17,7 @@
   --c-brass-dark: #A57616;
   --c-flame: #F4A83B;
   --c-flame-core: #FFD98A;
-  --c-line: #E7CFA0;
+  --c-line: #A8834A; /* card edges: 3:1 on bg so shapes hold up in sunlight */
   --c-success: #2F6B2A;
   --c-success-bg: #E4F0DA;
   --c-danger: #A8261C;
@@ -39,7 +39,7 @@
   --c-brass-dark: #C48F2B;
   --c-flame: #F7B04A;
   --c-flame-core: #FFDC93;
-  --c-line: #4B3826;
+  --c-line: #806444;
   --c-success: #9ED58C;
   --c-success-bg: #1F3318;
   --c-danger: #FF9C8C;
