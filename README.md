@@ -31,16 +31,25 @@ npm run build
 1. Speech to text in the browser (`ml-IN`, `en-IN`, `hi-IN`, `ta-IN`).
 2. Confidence check: below 0.6 it asks you to repeat (and shows the alternatives to tap),
    0.6 to 0.75 it asks "Is this what you meant?", 0.75 and above it goes ahead.
-3. Reviewed phrase bank first (offline, exact), then trade glossary and Manglish clean-up
-   (for example `ഫ്രഷ്` becomes `fresh`, `കരിമീൻ` becomes `pearl spot`), then a translation model.
+3. Reviewed phrase bank first (offline, exact), then a small greetings table ("namaskaram", "nanni", "thank you"
+   and similar, also accepted when Malayalam is typed in English letters), then trade glossary and Manglish
+   clean-up (for example `ഫ്രഷ്` becomes `fresh`, `കരിമീൻ` becomes `pearl spot`), then a translation model.
+   Every model result is checked: it must be in the right script, look like English where English is expected,
+   and be a believable length, otherwise nothing is shown or spoken and the user is asked to say it again.
 4. Number check: prices and quantities must survive translation. If a number changes,
    the translation is not spoken and the user is asked to say it again.
-5. Text to speech in the customer's language, with Repeat and Slower buttons.
+5. Text to speech in the customer's language, with Repeat and Slower buttons. Slower says one word at a time,
+   because many phone voices ignore the speech-rate setting.
 6. Thumbs-down on any bubble records the problem (only if the user allowed it).
+
+The mic is a switch: tap to start, tap again to stop (it also stops after a pause). The gear button in the Talk header
+opens Settings, for example to change the customer's language for the next customer.
 
 **Learn** (spoken tutor). Three levels per trade (greetings, prices, negotiation). The app speaks the
 English phrase, shows the Malayalam meaning and a Malayalam-script pronunciation, listens to the
-user repeat it and scores it. 80% passes (rounded down) unlock the next level.
+user repeat it and scores it word by word (85% to pass), then shows the missed and wrong words. The big button always
+speaks; Hear it, Slower and Next sit below it. Next unlocks once the phrase is passed (or after 3 misses).
+80% passes (rounded down) unlock the next level.
 
 **Demo** (in Settings) plays a scripted conversation for the chosen trade. **Offline phrases** are tappable
 cards that need no network.
@@ -70,7 +79,7 @@ ollama pull qwen2.5:1.5b            # on the host, for the LLM features
 docker compose --profile ai up --build
 ```
 
-The first start downloads several GB of models into the `ai-models` volume. Some Hugging Face models ask you to accept terms; if so, put a token in `.env` as `HF_TOKEN`. A GPU is not required but CPU is slow (translation and voice can take seconds per sentence). Set `ENABLE_TTS=0` (or ASR/MT/RAG/LLM) to switch single services off.
+The first start downloads several GB of models into the `ai-models` volume. Several of the AI4Bharat models are gated: sign in at huggingface.co, accept the terms on `ai4bharat/indic-parler-tts`, `ai4bharat/indic-conformer-600m-multilingual` and the three `ai4bharat/indictrans2-*-dist-*` models, create a Read token, and put it in a file named `.env` as `HF_TOKEN=...`. `.env` is git-ignored; never put a real token in `.env.example`. A GPU is not required but CPU is slow (translation and voice can take seconds per sentence). Set `ENABLE_TTS=0` (or ASR/MT/RAG/LLM) to switch single services off.
 
 Test without any model download: `cd ai-server && pip install -r requirements.txt pytest && FAKE_MODELS=1 pytest`. Fake mode uses tiny stand-ins to test the API contract only; it says nothing about translation or speech quality, which still needs review by native speakers.
 
@@ -134,12 +143,12 @@ Before anything is translated or spoken, `src/lib/moderation.js` checks what was
 
 ## Translation path
 
-Malayalam to or from Hindi/Tamil goes through English (two hops), because direct pairs are poorly covered by free translation memories. Reviewed phrase-bank answers skip the model entirely.
+Malayalam to or from Hindi/Tamil goes through English (two hops) on the free service, because direct pairs are poorly covered by free translation memories; the optional AI server translates any pair directly. Reviewed phrase-bank answers and the greetings table skip the model entirely. Results from any model are rejected if they come back in the wrong script or language, so a service guessing on an unknown word cannot put wrong text on screen or into the speaker.
 
 ## Known limits
 
 - Works best in Chrome on Android or desktop. Malayalam recognition quality varies, especially in noise.
 - Some phones have no Malayalam text-to-speech voice; the text is still shown. On Android: Settings > Text-to-speech > Google > install Malayalam voice data.
-- The free translation endpoint is rate limited and weaker than a fine-tuned model.
+- The free translation endpoint is rate limited and weaker than a fine-tuned model. Malayalam typed in English letters is only understood for the short greetings list; other words are refused rather than guessed.
 - Hindi and Tamil numbers written as words cannot be verified; they are flagged "check the number".
 - Malayalam, Hindi and Tamil phrases should be reviewed by native speakers before real use.

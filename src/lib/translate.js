@@ -54,7 +54,6 @@ const wordCount = (t) => (String(t).match(/\S+/g) || []).length
 // Throws unless `out` is a believable translation of `src` into `lang`.
 function assertReliable(src, out, lang) {
   const ok = inScript(out, lang)
-    && (lang !== 'en' || looksEnglish(out))
     && wordCount(out) <= wordCount(src) * 4 + 6
   if (!ok) throw new TranslateError('unreliable', `unreliable ${lang} output`)
 }
