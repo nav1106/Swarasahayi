@@ -36,7 +36,7 @@ describe('slow speech', () => {
     vi.useFakeTimers()
     const { speak, stopSpeaking } = await import('../src/lib/speech.js')
     const p = speak('one two three four five', 'en', { slow: true })
-    await vi.advanceTimersByTimeAsync(600)
+    await vi.advanceTimersByTimeAsync(150)
     stopSpeaking()
     await vi.runAllTimersAsync()
     await p

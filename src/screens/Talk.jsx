@@ -50,6 +50,8 @@ export default function Talk({ profile, options, onBack, onSettings }) {
   const [demoRunning, setDemoRunning] = useState(false)
   // Who the mic listens to. It changes only when someone taps the switch, never on its own.
   const [speaker, setSpeaker] = useState('worker')
+  const [route, setRoute] = useState({ from: 'ml', to: profile.lang }) // which way the current sentence is going
+  const runRef = useRef(0) // bumped when the user stops playback, so a stale run cannot reset a newer state
   const idRef = useRef(0)
   const lastRef = useRef(null)
   const stopDemo = useRef(false)
@@ -81,7 +83,9 @@ export default function Talk({ profile, options, onBack, onSettings }) {
   // Translate one utterance, check its numbers, then speak it unless the numbers are wrong.
   const proceed = async (side, text, fromLang = langOf(side)) => {
     const toLang = targetOf(side)
+    const run = ++runRef.current
     lastRef.current = { side, text, fromLang }
+    setRoute({ from: fromLang, to: toLang })
     setStatus('working')
     setBanner(null)
     setPending(null)
@@ -119,8 +123,15 @@ export default function Talk({ profile, options, onBack, onSettings }) {
         setBanner({ kind: 'error', s: S.voiceService, retry: true })
       }
     } finally {
-      setStatus('idle')
+      if (run === runRef.current) setStatus('idle')
     }
+  }
+
+  // Tapping the button while a translation is spoken cuts it short, so the customer can answer at once.
+  const stopPlayback = () => {
+    runRef.current++
+    stopSpeaking()
+    setStatus('idle')
   }
 
   const handleResult = (side, alternatives) => {
@@ -142,10 +153,11 @@ export default function Talk({ profile, options, onBack, onSettings }) {
     setBanner(null)
     setPending(null)
     setInterim('')
+    setRoute({ from: langOf(side), to: targetOf(side) })
     setStatus('listening')
     // No separate level meter here: a second microphone stream stops Android Chrome's recognizer from hearing anything.
     try {
-      const { alternatives } = await listen(langOf(side), { onInterim: setInterim, onRecognizer: (r) => { recRef.current = r } })
+      const { alternatives } = await listen(langOf(side), { onInterim: setInterim, onRecognizer: (r) => { recRef.current = r }, onStopped: () => setStatus('working') })
       recRef.current = null
       setInterim('')
       setStatus('idle')
@@ -195,7 +207,7 @@ export default function Talk({ profile, options, onBack, onSettings }) {
   const mood = listening ? 'listening' : status === 'working' ? 'thinking' : status === 'speaking' ? 'speaking' : banner?.kind === 'error' ? 'oops' : 'idle'
   const isMe = speaker === 'worker'
   const idleCaption = isMe ? S.tapToSpeak : null
-  const caption = listening ? S.listening : status === 'working' ? S.working : status === 'speaking' ? S.speaking : idleCaption
+  const caption = listening ? S.listening : status === 'working' ? S.working : status === 'speaking' ? S.speakingStop : idleCaption
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -281,19 +293,47 @@ export default function Talk({ profile, options, onBack, onSettings }) {
               <BarButton icon="list" s={S.phrasesShort} label={`${S.allPhrases.ml} ${S.allPhrases.en} (${S.offlineSub.en})`} active={showOffline} onClick={() => setShowOffline((v) => !v)} />
               <button
                 type="button"
-                onClick={() => (listening ? stopListening() : handleListen(speaker))}
-                disabled={busy && !listening}
+                onClick={() => (listening ? stopListening() : status === 'speaking' ? stopPlayback() : handleListen(speaker))}
+                disabled={status === 'working'}
                 aria-pressed={listening}
-                aria-label={listening ? `${S.stop.ml} ${S.stop.en}` : isMe ? `${S.tapToSpeak.ml} ${S.tapToSpeak.en}` : `${CUSTOMER_TAP[profile.lang]} (${S.customerMic.en})`}
-                className={`notch absolute left-1/2 top-0 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-colors active:scale-[.98] disabled:opacity-60 ${isMe ? 'bg-primary text-on-primary' : 'border-2 border-primary bg-surface text-primary'} ${listening ? 'mic-ring' : ''}`}
+                aria-label={listening ? `${S.stop.ml} ${S.stop.en}` : status === 'working' ? `${S.working.ml} ${S.working.en}` : status === 'speaking' ? `${S.speakingStop.ml} ${S.speakingStop.en}` : isMe ? `${S.tapToSpeak.ml} ${S.tapToSpeak.en}` : `${CUSTOMER_TAP[profile.lang]} (${S.customerMic.en})`}
+                className={`notch absolute left-1/2 top-0 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-colors active:scale-[.98] ${isMe ? 'bg-primary text-on-primary' : 'border-2 border-primary bg-surface text-primary'} ${listening ? 'mic-ring' : ''}`}
               >
-                <Icon name={listening ? 'stop' : 'mic'} size={listening ? 30 : 34} />
+                {status === 'working'
+                  ? <ScriptSwap from={route.from} to={route.to} />
+                  : status === 'speaking'
+                    ? <SpeakingGlyph />
+                    : <Icon name={listening ? 'stop' : 'mic'} size={listening ? 30 : 34} />}
               </button>
             </div>
           </>
         )}
       </div>
     </div>
+  )
+}
+
+// Translating, shown inside the mic: the first letter of the speaker's script rises away and the
+// listener's letter rises in, round and round, while a thin arc runs the rim. Pure CSS, so it works offline.
+const FIRST_LETTER = { ml: 'അ', en: 'A', hi: 'अ', ta: 'அ' }
+function ScriptSwap({ from, to }) {
+  return (
+    <span className="xl" aria-hidden="true">
+      <svg className="xl-arc" viewBox="0 0 80 80"><circle cx="40" cy="40" r="35" /></svg>
+      <span lang={from} className="xl-glyph">{FIRST_LETTER[from] || 'അ'}</span>
+      <span lang={to} className="xl-glyph xl-glyph-late">{FIRST_LETTER[to] || 'A'}</span>
+    </span>
+  )
+}
+
+// Speaking, shown inside the mic: a speaker whose sound waves pulse outward. Tap stops it.
+function SpeakingGlyph() {
+  return (
+    <svg className="spk" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" />
+      <path className="spk-w1" d="M16.5 8.5a5 5 0 0 1 0 7" />
+      <path className="spk-w2" d="M19 6a8.5 8.5 0 0 1 0 12" />
+    </svg>
   )
 }
 

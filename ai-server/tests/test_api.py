@@ -82,3 +82,16 @@ def test_tutor_handles_silence():
 @pytest.mark.parametrize("a,b,same", [("400 रुपये", "४०० rupees", True), ("400", "450", False), ("കിലോയ്ക്ക് 400", "400 per kilo", True)])
 def test_number_signature_reads_digits_in_any_script(a, b, same):
     assert (rag.number_signature(a) == rag.number_signature(b)) is same
+
+
+def test_tutor_extra_words_get_a_clear_instruction():
+    h = client.post("/tutor", json={"target": "Please sit.", "heard": "Please do not sit."}).json()["hint"]
+    assert "Leave out" in h and "do not" in h and "Please sit." in h
+
+
+def test_bad_llm_hints_are_rejected():
+    from app.llm import good_hint, diff_words
+    d = diff_words("Please sit.", "Please do not sit.")
+    assert not good_hint('The learner should fix "Please do not sit." to "Please sit."', "Please sit.", d)
+    assert not good_hint("Fix it.", "Please sit.", d)
+    assert good_hint("Leave out the words do and not.", "Please sit.", d)

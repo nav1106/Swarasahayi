@@ -63,7 +63,7 @@ function listenBrowser(lang, { onInterim, onRecognizer, silenceMs = 3500, maxMs 
 
 // Open-model path: record the mic, stop after a pause (simple volume gate), send the clip to the AI server.
 // Same controller and result shape as the browser path, so the screens do not care which one ran.
-function listenServer(lang, { onRecognizer, silenceMs = 3500, maxMs = 45000, firstWordMs = 10000 } = {}) {
+function listenServer(lang, { onRecognizer, onStopped, silenceMs = 3500, maxMs = 45000, firstWordMs = 10000 } = {}) {
   return new Promise((resolve, reject) => {
     let stream, ctx, recorder, timer, cap
     const chunks = []
@@ -82,6 +82,7 @@ function listenServer(lang, { onRecognizer, silenceMs = 3500, maxMs = 45000, fir
       recorder.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data) }
       recorder.onstop = async () => {
         cleanup()
+        onStopped?.() // recording is over; what follows is the server transcribing, not listening
         if (settled) return
         const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
         if (!heard || blob.size < 1500) { settled = true; return resolve({ alternatives: [] }) }
@@ -167,7 +168,7 @@ export async function speak(text, lang, { rate = 0.95, slow = false } = {}) {
     if (mine !== speakToken) return { spoken: false, reason: 'stopped' }
     last = await speakBrowser(w, lang, 0.55)
     if (!last.spoken) return last
-    await new Promise((r) => setTimeout(r, 450))
+    await new Promise((r) => setTimeout(r, 120))
   }
   return last
 }

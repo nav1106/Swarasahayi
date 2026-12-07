@@ -71,23 +71,38 @@ def diff_words(target: str, heard: str) -> dict:
 
 
 def rules_hint(target: str, heard: str) -> str:
-    d = diff_words(target, heard)
     if not heard.strip():
         return "I could not hear you. Move closer to the phone and say the whole sentence."
-    parts = []
-    if d["missing"]:
-        parts.append("Missing: " + ", ".join(d["missing"][:4]) + ".")
+    d = diff_words(target, heard)
+    say = f"Say: \u201c{target.strip()}\u201d"
+    if d["extra"] and d["missing"]:
+        return f"Leave out \u201c{' '.join(d['extra'][:4])}\u201d and add \u201c{' '.join(d['missing'][:4])}\u201d. {say}"
     if d["extra"]:
-        parts.append("Heard instead: " + ", ".join(d["extra"][:4]) + ".")
-    parts.append("Say it slowly, one word at a time.")
-    return " ".join(parts)
+        return f"Leave out \u201c{' '.join(d['extra'][:4])}\u201d. {say}"
+    if d["missing"]:
+        return f"Add \u201c{' '.join(d['missing'][:4])}\u201d. {say}"
+    return "The words are right. Say them slowly and clearly, one word at a time."
 
 
 TUTOR_SYSTEM = (
-    "You are a kind English speaking coach for adults who speak Malayalam and work with customers. In at most two short "
-    "sentences of very simple English, tell the learner what to fix. Use only the facts given. Do not invent words. "
-    "Mention the Malayalam-letter pronunciation guide if it helps."
+    "You are a kind English speaking coach talking directly to an adult learner ('you'). Reply with ONE short "
+    "sentence of very simple English, at most 20 words. Name the words to leave out or add, using only the lists given. "
+    "Never repeat the whole target sentence. Never say 'the learner'. Example: for target 'Please sit.' and "
+    "extra words ['do','not'], reply: Leave out the words do and not."
 )
+
+
+def good_hint(hint: str, target: str, d: dict) -> bool:
+    """A 1.5B model sometimes echoes the sentence or talks about 'the learner'. Only accept a useful, short hint."""
+    h = " ".join(hint.split())
+    low = h.lower()
+    if not (10 <= len(h) <= 160) or "learner" in low or low.startswith(("fix ", "the learner")):
+        return False
+    t = " ".join(_words(target))
+    if t and " ".join(_words(h)).count(t) >= 1 and len(_words(target)) > 2:
+        return False  # repeats the whole sentence
+    names = d["missing"] + d["extra"]
+    return not names or any(w in _words(h) for w in names)
 
 
 async def tutor(target: str, heard: str) -> dict:
@@ -108,7 +123,9 @@ async def tutor(target: str, heard: str) -> dict:
             pass
     try:
         out = await chat(TUTOR_SYSTEM, json.dumps({"target": target, "heard": heard, "missing_words": d["missing"], "extra_words": d["extra"], **ctx}, ensure_ascii=False))
-        out = " ".join(out.split())[:280]
-        return {"hint": out or base, "engine": config.LLM_MODEL if out else "rules"}
+        out = " ".join(out.split())
+        if good_hint(out, target, d):
+            return {"hint": out, "engine": config.LLM_MODEL}
+        return {"hint": base, "engine": "rules"}
     except Exception:  # noqa: BLE001
         return {"hint": base, "engine": "rules"}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { S, TRADE_NAMES } from '../i18n.js'
 import { lessonPhrases } from '../lib/phrases.js'
 import { LEVELS, MAX_TRIES, PASS_SCORE, isLevelUnlocked, levelStats, scoreAttempt, wordDiff } from '../lib/learn.js'
@@ -16,9 +16,13 @@ export default function Learn({ profile, onBack }) {
   const [tries, setTries] = useState(0)
   const [result, setResult] = useState(null) // { passed, heard, score }
   const [listening, setListening] = useState(false)
+  const [busy, setBusy] = useState(false) // recording is over; the answer is being transcribed and scored
   const [banner, setBanner] = useState(null)
 
-  useEffect(() => () => stopSpeaking(), [])
+  // The mic is a switch, as on Talk: tap to start, tap again to stop. It also stops by itself after a pause.
+  const recRef = useRef(null)
+  const stopListening = () => { try { recRef.current?.stop() } catch { /* already stopped */ } }
+  useEffect(() => () => { stopSpeaking(); try { recRef.current?.stop() } catch { /* nothing running */ } }, [])
 
   const record = (id, patch) => {
     const next = { ...progress, [id]: { ...progress[id], ...patch } }
@@ -40,7 +44,10 @@ export default function Learn({ profile, onBack }) {
     setResult(null)
     setListening(true)
     try {
-      const { alternatives } = await listen('en', { silenceMs: 3000 })
+      const { alternatives } = await listen('en', { silenceMs: 2500, onRecognizer: (r) => { recRef.current = r }, onStopped: () => { setListening(false); setBusy(true) } })
+      recRef.current = null
+      // Nothing heard (for example the mic was stopped at once): no penalty, just try again.
+      if (!alternatives.length) { setResult({ passed: false, score: 0, heard: '', diff: null }); return }
       const score = alternatives.length ? scoreAttempt(phrase.en, alternatives) : 0
       const passed = score >= PASS_SCORE
       const used = tries + 1
@@ -51,12 +58,14 @@ export default function Learn({ profile, onBack }) {
         if (used >= MAX_TRIES) record(phrase.id, { retry: true })
         // Optional coaching hint from the open LLM; the screen works the same without it.
         aiTutor(phrase.en, alternatives[0]?.transcript || '').then((hint) => { if (hint) setResult((r) => (r && !r.passed ? { ...r, hint } : r)) })
-        await hear(true)
+        hear(true) // replay slowly in the background so the screen is never held up by it
       }
     } catch (e) {
       setBanner({ kind: 'error', s: e.code === 'mic-denied' ? S.micDenied : e.code === 'unsupported' ? S.micUnsupported : S.voiceService })
     } finally {
+      recRef.current = null
       setListening(false)
+      setBusy(false)
     }
   }
 
@@ -142,7 +151,11 @@ export default function Learn({ profile, onBack }) {
   const canNext = Boolean(result?.passed || outOfTries || done)
   const canSpeak = speechSupported()
   const speakAction = canSpeak
-    ? { icon: 'mic', s: listening ? S.listening : S.sayIt, onClick: attempt, disabled: listening }
+    ? listening
+      ? { icon: 'stop', s: S.stop, onClick: stopListening, disabled: false }
+      : busy
+        ? { icon: 'mic', s: S.checking, onClick: () => {}, disabled: true }
+        : { icon: 'mic', s: S.sayIt, onClick: attempt, disabled: false }
     : { icon: 'check', s: S.iSaidIt, onClick: () => { record(phrase.id, { passed: true }); setResult({ passed: true, score: 1, heard: '' }) }, disabled: false }
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -166,8 +179,8 @@ export default function Learn({ profile, onBack }) {
 
         {/* What happened, only while listening or after an attempt; the next step is named above the bar. */}
         <div className="flex min-h-10 items-center gap-2 px-1" role="status">
-          {(listening || result) && <Mascot mood={mood} size={22} />}
-          {listening ? <Bi s={S.listening} /> : result ? <Bi s={result.passed ? S.great : S.tryAgain} /> : null}
+          {(listening || busy || result) && <Mascot mood={mood} size={22} />}
+          {listening ? <Bi s={S.listening} /> : busy ? <Bi s={S.checking} /> : result ? <Bi s={result.passed ? S.great : S.tryAgain} /> : null}
         </div>
 
         {result && (result.heard || !result.passed) && (
