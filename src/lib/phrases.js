@@ -1,6 +1,7 @@
 import phrasebank from '../data/phrasebank.json'
 import glossaryData from '../data/glossary.json'
 import manglish from '../data/manglish.json'
+import greetingData from '../data/greetings.json'
 import { normalizeText, similarity } from './text.js'
 import { extractNumbers } from './numbers.js'
 
@@ -65,4 +66,17 @@ export function applyGlossary(text, from, to, trade, glossary = glossaryData) {
     out = out.replace(re, g[to])
   }
   return out
+}
+
+// One- or two-word greetings and replies ("namaskaram", "nanni", "thank you"). Accepts Malayalam typed in English
+// letters, because free translation services guess wildly on those. The whole utterance must match.
+const keyOf = (t) => String(t).normalize('NFC').toLowerCase().replace(/[.,!?;:।"'“”‘’()\[\]{}]/g, ' ').replace(/\s+/g, ' ').trim()
+export function findGreeting(text, from, to, table = greetingData) {
+  const q = keyOf(text)
+  if (!q || from === to) return null
+  for (const g of table) {
+    const forms = [g[from], ...(g.alt?.[from] || [])].filter(Boolean).map(keyOf)
+    if (forms.includes(q) && g[to]) return { entry: g, target: g[to] }
+  }
+  return null
 }

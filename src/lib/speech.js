@@ -150,10 +150,29 @@ function loadVoices() {
 }
 
 // Speak text. Resolves { spoken: false, reason: 'no-voice' } if the device has no voice for the language.
-export async function speak(text, lang, { rate = 0.95 } = {}) {
+// Slow mode says one word at a time with a pause between words. Many phone voices ignore the speech-rate setting,
+// so slowing the rate alone sounds almost the same as normal; separating the words is clearly slower everywhere.
+let speakToken = 0
+export async function speak(text, lang, { rate = 0.95, slow = false } = {}) {
+  const mine = ++speakToken
+  const wantSlow = slow || rate < 0.8
   if (aiOn('tts')) {
-    try { const r = await speakServer(text, lang, rate); if (r.spoken) return r } catch { /* use the browser voice */ }
+    try { const r = await speakServer(text, lang, wantSlow ? 0.5 : rate); if (r.spoken) return r } catch { /* use the browser voice */ }
   }
+  if (!wantSlow) return speakBrowser(text, lang, rate)
+  const words = String(text).split(/\s+/).filter(Boolean)
+  if (words.length <= 1) return speakBrowser(text, lang, 0.5)
+  let last = { spoken: true }
+  for (const w of words) {
+    if (mine !== speakToken) return { spoken: false, reason: 'stopped' }
+    last = await speakBrowser(w, lang, 0.55)
+    if (!last.spoken) return last
+    await new Promise((r) => setTimeout(r, 450))
+  }
+  return last
+}
+
+async function speakBrowser(text, lang, rate) {
   if (!('speechSynthesis' in window)) return { spoken: false, reason: 'unsupported' }
   const code = LANG_CODES[lang] || lang
   const voices = await loadVoices()
@@ -179,6 +198,7 @@ export async function speak(text, lang, { rate = 0.95 } = {}) {
 }
 
 export const stopSpeaking = () => {
+  speakToken++
   try { aiAudio?.pause(); aiAudio = null } catch { /* nothing playing */ }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
 }

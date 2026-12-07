@@ -59,7 +59,7 @@ export default function App() {
         <Home profile={profile} onTalk={() => go('talk')} onLearn={() => go('learn')} onSettings={() => go('settings')} />
       )}
       {screen === 'talk' && profile && (
-        <Talk key={options.demo ? 'demo' : 'talk'} profile={profile} options={options} onBack={back} />
+        <Talk key={options.demo ? 'demo' : 'talk'} profile={profile} options={options} onBack={back} onSettings={() => go('settings')} />
       )}
       {screen === 'learn' && profile && <Learn profile={profile} onBack={back} />}
       {screen === 'settings' && profile && (

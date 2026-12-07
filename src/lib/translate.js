@@ -1,4 +1,4 @@
-import { findPhrase, normalizeManglish, applyGlossary } from './phrases.js'
+import { findPhrase, findGreeting, normalizeManglish, applyGlossary } from './phrases.js'
 import { aiOn, aiTranslate } from './aiServer.js'
 import phrasebank from '../data/phrasebank.json'
 import glossary from '../data/glossary.json'
@@ -92,6 +92,8 @@ export async function translate(text, from, to, { trade, fetchImpl } = {}) {
 
   const phrase = findPhrase(text, from, to, trade)
   if (phrase) return { text: phrase.target, via: 'phrasebank', verified: true }
+  const greeting = findGreeting(text, from, to)
+  if (greeting) return { text: greeting.target, via: 'phrasebank', verified: true }
 
   // Open models (IndicTrans2 + RAG over the phrase bank), when the optional AI server is running.
   // One direct hop for every pair, including Malayalam <-> Hindi/Tamil, so no English pivot is needed.

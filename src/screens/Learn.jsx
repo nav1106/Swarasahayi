@@ -30,8 +30,8 @@ export default function Learn({ profile, onBack }) {
   const phrases = level ? lessonPhrases(profile.trade, level) : []
   const phrase = phrases[index]
 
-  const hear = async (rate = 0.9) => {
-    const r = await speak(phrase.en, 'en', { rate })
+  const hear = async (slow = false) => {
+    const r = await speak(phrase.en, 'en', slow ? { slow: true } : { rate: 0.9 })
     if (!r.spoken && r.reason === 'no-voice') setBanner({ kind: 'info', s: S.noVoice })
   }
 
@@ -51,7 +51,7 @@ export default function Learn({ profile, onBack }) {
         if (used >= MAX_TRIES) record(phrase.id, { retry: true })
         // Optional coaching hint from the open LLM; the screen works the same without it.
         aiTutor(phrase.en, alternatives[0]?.transcript || '').then((hint) => { if (hint) setResult((r) => (r && !r.passed ? { ...r, hint } : r)) })
-        await hear(0.6)
+        await hear(true)
       }
     } catch (e) {
       setBanner({ kind: 'error', s: e.code === 'mic-denied' ? S.micDenied : e.code === 'unsupported' ? S.micUnsupported : S.voiceService })
@@ -200,7 +200,7 @@ export default function Learn({ profile, onBack }) {
         </button>
         <div className="floatbar grid h-[72px] w-full grid-cols-3 items-center rounded-full px-3">
           <BarButton icon="speaker" s={S.hear} onClick={() => hear()} />
-          <BarButton icon="speaker" s={S.slower} onClick={() => hear(0.6)} slow />
+          <BarButton icon="speaker" s={S.slower} onClick={() => hear(true)} slow />
           <BarButton icon="play" s={S.next} onClick={next} disabled={!canNext} />
         </div>
         {!canNext && <p className="text-center text-xs text-muted">{S.nextLocked.ml} · {S.nextLocked.en}</p>}

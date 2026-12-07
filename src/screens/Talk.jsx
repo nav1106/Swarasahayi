@@ -36,7 +36,7 @@ const REPEAT_PROMPT = {
   ta: 'தயவுசெய்து மெதுவாக மீண்டும் சொல்லுங்கள்.',
 }
 
-export default function Talk({ profile, options, onBack }) {
+export default function Talk({ profile, options, onBack, onSettings }) {
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState('idle') // idle | listening | working | speaking
   const [interim, setInterim] = useState('')
@@ -202,6 +202,11 @@ export default function Talk({ profile, options, onBack }) {
       <Header
         left={<BackButton onClick={onBack} />}
         title={<div className="flex items-center justify-center gap-1.5"><Mascot size={20} /><span className="text-base font-semibold tracking-tight">{S.appName.ml}</span></div>}
+        right={onSettings && (
+          <button type="button" onClick={() => { stopSpeaking(); onSettings() }} aria-label={`${S.settings.ml} ${S.settings.en}`} className="flex h-12 w-12 items-center justify-center rounded-full text-ink active:bg-surface2">
+            <Icon name="gear" size={22} />
+          </button>
+        )}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 [&>*]:shrink-0" aria-live="polite">

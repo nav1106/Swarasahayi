@@ -5,7 +5,7 @@ import manglish from '../src/data/manglish.json'
 import { extractNumbers, checkNumbers, normalizeDigits } from '../src/lib/numbers.js'
 import { decideAction } from '../src/lib/confidence.js'
 import { similarity, normalizeText } from '../src/lib/text.js'
-import { findPhrase, normalizeManglish, applyGlossary, phrasesForTrade, TRADES } from '../src/lib/phrases.js'
+import { findPhrase, findGreeting, normalizeManglish, applyGlossary, phrasesForTrade, TRADES } from '../src/lib/phrases.js'
 import { translate, TranslateError, inScript, looksEnglish } from '../src/lib/translate.js'
 import { classifyLevels } from '../src/lib/audioLevel.js'
 import { PASS_SCORE, isLevelUnlocked, levelStats, scoreAttempt } from '../src/lib/learn.js'
@@ -260,7 +260,7 @@ describe('translation safety net', () => {
   })
   it('refuses Malayalam typed in English letters instead of guessing', async () => {
     const fetchImpl = async () => { throw new Error('must not call the service') }
-    await expect(translate('namaskaram', 'ml', 'hi', { trade: 'fish', fetchImpl })).rejects.toMatchObject({ code: 'unreliable' })
+    await expect(translate('vilakkanam enikku', 'ml', 'hi', { trade: 'fish', fetchImpl })).rejects.toMatchObject({ code: 'unreliable' })
   })
   it('refuses an English hop that comes back as another language', async () => {
     await expect(translate('എന്തോ ഒന്ന്', 'ml', 'hi', { trade: 'fish', fetchImpl: reply('ciao mondo') })).rejects.toMatchObject({ code: 'unreliable' })
@@ -271,10 +271,28 @@ describe('translation safety net', () => {
   })
   it('refuses a long unrelated sentence for a one-word input', async () => {
     const long = 'இது ஒரு மிக நீண்ட தொடர்பில்லாத வாக்கியம் என்று ஒரு சேவை தவறாக திருப்பி அனுப்புகிறது இங்கே'
-    await expect(translate('Thanks', 'en', 'ta', { trade: 'fish', fetchImpl: reply(long) })).rejects.toMatchObject({ code: 'unreliable' })
+    await expect(translate('Receipt', 'en', 'ta', { trade: 'fish', fetchImpl: reply(long) })).rejects.toMatchObject({ code: 'unreliable' })
   })
   it('still accepts a good result', async () => {
     const r = await translate('How are you today my friend', 'en', 'hi', { trade: 'fish', fetchImpl: reply('आज आप कैसे हैं मेरे दोस्त') })
     expect(r.text).toBe('आज आप कैसे हैं मेरे दोस्त')
+  })
+})
+
+describe('greetings table', () => {
+  it('translates "namaskaram" typed in English letters, with no network', async () => {
+    const fetchImpl = async () => { throw new Error('must not call the service') }
+    expect((await translate('namaskaram', 'ml', 'hi', { trade: 'fish', fetchImpl })).text).toBe('नमस्ते')
+    expect((await translate('Namaskaram!', 'ml', 'ta', { trade: 'fish', fetchImpl })).text).toBe('வணக்கம்')
+    expect((await translate('നമസ്കാരം', 'ml', 'hi', { trade: 'fish', fetchImpl })).text).toBe('नमस्ते')
+  })
+  it('works from the customer side and into English and Malayalam', () => {
+    expect(findGreeting('वणक्कम', 'ta', 'en')).toBeNull()
+    expect(findGreeting('வணக்கம்', 'ta', 'ml').target).toBe('നമസ്കാരം')
+    expect(findGreeting('thank you', 'en', 'ml').target).toBe('നന്ദി')
+    expect(findGreeting('नमस्ते', 'hi', 'en').target).toBe('Hello')
+  })
+  it('only matches the whole utterance', () => {
+    expect(findGreeting('namaskaram how much is the fish', 'ml', 'hi')).toBeNull()
   })
 })
