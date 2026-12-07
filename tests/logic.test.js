@@ -6,7 +6,7 @@ import { extractNumbers, checkNumbers, normalizeDigits } from '../src/lib/number
 import { decideAction } from '../src/lib/confidence.js'
 import { similarity, normalizeText } from '../src/lib/text.js'
 import { findPhrase, normalizeManglish, applyGlossary, phrasesForTrade, TRADES } from '../src/lib/phrases.js'
-import { translate, TranslateError } from '../src/lib/translate.js'
+import { translate, TranslateError, inScript, looksEnglish } from '../src/lib/translate.js'
 import { classifyLevels } from '../src/lib/audioLevel.js'
 import { PASS_SCORE, isLevelUnlocked, levelStats, scoreAttempt } from '../src/lib/learn.js'
 import { DEMOS } from '../src/lib/demos.js'
@@ -224,17 +224,20 @@ describe('safety filter', () => {
 })
 
 describe('translation goes through English for Malayalam <-> Hindi/Tamil', () => {
+  // Realistic service: answers in the right script for the requested target language.
+  const SAY = { en: 'How much is this', hi: 'यह कितने का है', ta: 'இது எவ்வளவு', ml: 'ഇത് എത്ര രൂപ' }
   const mock = (log) => async (url) => {
     const q = new URL(url).searchParams
     log.push(q.get('langpair'))
-    const [a, b] = q.get('langpair').split('|')
-    return { ok: true, status: 200, json: async () => ({ responseStatus: 200, responseData: { translatedText: `[${a}>${b}] ${q.get('q')}` } }) }
+    const [, b] = q.get('langpair').split('|')
+    return { ok: true, status: 200, json: async () => ({ responseStatus: 200, responseData: { translatedText: SAY[b] } }) }
   }
   it('uses two hops for ml -> hi', async () => {
     const log = []
     const r = await translate('എത്ര രൂപ ഉണ്ട് ഇതിന്', 'ml', 'hi', { trade: 'fish', fetchImpl: mock(log) })
     expect(log).toEqual(['ml|en', 'en|hi'])
-    expect(r.pivot).toContain('[ml>en]')
+    expect(r.pivot).toBe(SAY.en)
+    expect(r.text).toBe(SAY.hi)
   })
   it('uses two hops for ta -> ml, one hop for ml -> en', async () => {
     const a = []
@@ -243,5 +246,35 @@ describe('translation goes through English for Malayalam <-> Hindi/Tamil', () =>
     const b = []
     await translate('എത്ര രൂപ ഉണ്ട് ഇതിന്', 'ml', 'en', { trade: 'fish', fetchImpl: mock(b) })
     expect(b).toEqual(['ml|en'])
+  })
+})
+
+describe('translation safety net', () => {
+  const reply = (text) => async () => ({ ok: true, status: 200, json: async () => ({ responseStatus: 200, responseData: { translatedText: text } }) })
+  it('detects script and real English', () => {
+    expect(inScript('यह मछली ताज़ी है', 'hi')).toBe(true)
+    expect(inScript('ciao mondo', 'hi')).toBe(false)
+    expect(inScript('இது எவ்வளவு', 'ta')).toBe(true)
+    expect(looksEnglish('How much is this fish')).toBe(true)
+    expect(looksEnglish('ciao mondo')).toBe(false)
+  })
+  it('refuses Malayalam typed in English letters instead of guessing', async () => {
+    const fetchImpl = async () => { throw new Error('must not call the service') }
+    await expect(translate('namaskaram', 'ml', 'hi', { trade: 'fish', fetchImpl })).rejects.toMatchObject({ code: 'unreliable' })
+  })
+  it('refuses an English hop that comes back as another language', async () => {
+    await expect(translate('എന്തോ ഒന്ന്', 'ml', 'hi', { trade: 'fish', fetchImpl: reply('ciao mondo') })).rejects.toMatchObject({ code: 'unreliable' })
+  })
+  it('refuses a Hindi or Tamil result that is not in that script', async () => {
+    await expect(translate('How are you today my friend', 'en', 'hi', { trade: 'fish', fetchImpl: reply('Bonjour le monde') })).rejects.toMatchObject({ code: 'unreliable' })
+    await expect(translate('How are you today my friend', 'en', 'ta', { trade: 'fish', fetchImpl: reply('hola amigo') })).rejects.toMatchObject({ code: 'unreliable' })
+  })
+  it('refuses a long unrelated sentence for a one-word input', async () => {
+    const long = 'இது ஒரு மிக நீண்ட தொடர்பில்லாத வாக்கியம் என்று ஒரு சேவை தவறாக திருப்பி அனுப்புகிறது இங்கே'
+    await expect(translate('Thanks', 'en', 'ta', { trade: 'fish', fetchImpl: reply(long) })).rejects.toMatchObject({ code: 'unreliable' })
+  })
+  it('still accepts a good result', async () => {
+    const r = await translate('How are you today my friend', 'en', 'hi', { trade: 'fish', fetchImpl: reply('आज आप कैसे हैं मेरे दोस्त') })
+    expect(r.text).toBe('आज आप कैसे हैं मेरे दोस्त')
   })
 })

@@ -44,7 +44,7 @@ describe('optional AI server', () => {
   })
 
   it('marks a reviewed phrase from RAG as verified', async () => {
-    setAiFetch(async (url) => (url.endsWith('/health') ? reply(HEALTH) : reply({ text: 'ok', engine: 'reviewed-phrase', reviewed: true })))
+    setAiFetch(async (url) => (url.endsWith('/health') ? reply(HEALTH) : reply({ text: 'ശരി', engine: 'reviewed-phrase', reviewed: true })))
     await checkHealth()
     const r = await translate('some new wording', 'en', 'ml', {})
     expect(r.verified).toBe(true)
@@ -54,9 +54,9 @@ describe('optional AI server', () => {
     let serverCalls = 0
     setAiFetch(async (url) => { if (url.endsWith('/health')) return reply(HEALTH); serverCalls++; return reply({}, 503) })
     await checkHealth()
-    const fetchImpl = async () => reply({ responseData: { translatedText: 'fallback' } })
+    const fetchImpl = async () => reply({ responseData: { translatedText: 'ഫാൾബാക്ക് ഉത്തരം' } })
     const r = await translate('Do you have change?', 'en', 'ml', { fetchImpl })
-    expect(r.text).toBe('fallback')
+    expect(r.text).toBe('ഫാൾബാക്ക് ഉത്തരം')
     expect(aiOn('mt')).toBe(false)
     await translate('Do you have change?', 'en', 'ml', { fetchImpl })
     expect(serverCalls).toBe(1)

@@ -51,6 +51,19 @@ export function wordScore(heard, target) {
   return Math.min(hit / want.length, hit / got.length)
 }
 
+// Which target words were missed and which heard words do not belong (same matching as wordScore).
+export function wordDiff(heard, target) {
+  const want = words(target)
+  const pool = words(heard)
+  const missing = []
+  for (const w of want) {
+    const k = pool.findIndex((g) => g === w || (w.length >= 5 && g.length >= 5 && similarity(g, w) >= 0.8))
+    if (k >= 0) pool.splice(k, 1)
+    else missing.push(w)
+  }
+  return { missing, extra: pool }
+}
+
 export function scoreAttempt(target, alternatives) {
   return alternatives.reduce((best, a) => Math.max(best, wordScore(a.transcript, target)), 0)
 }

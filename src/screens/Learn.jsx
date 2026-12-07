@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { S, TRADE_NAMES } from '../i18n.js'
 import { lessonPhrases } from '../lib/phrases.js'
-import { LEVELS, MAX_TRIES, PASS_SCORE, isLevelUnlocked, levelStats, scoreAttempt } from '../lib/learn.js'
+import { LEVELS, MAX_TRIES, PASS_SCORE, isLevelUnlocked, levelStats, scoreAttempt, wordDiff } from '../lib/learn.js'
 import { listen, speak, speechSupported, stopSpeaking } from '../lib/speech.js'
 import { load, save } from '../lib/storage.js'
 import { aiTutor } from '../lib/aiServer.js'
@@ -45,7 +45,7 @@ export default function Learn({ profile, onBack }) {
       const passed = score >= PASS_SCORE
       const used = tries + 1
       setTries(used)
-      setResult({ passed, score, heard: alternatives[0]?.transcript || '' })
+      setResult({ passed, score, heard: alternatives[0]?.transcript || '', diff: passed ? null : wordDiff(alternatives[0]?.transcript || '', phrase.en) })
       if (passed) record(phrase.id, { passed: true, retry: false })
       else {
         if (used >= MAX_TRIES) record(phrase.id, { retry: true })
@@ -138,13 +138,12 @@ export default function Learn({ profile, onBack }) {
   const outOfTries = !result?.passed && tries >= MAX_TRIES
   const mood = listening ? 'listening' : result?.passed ? 'happy' : result ? 'oops' : 'idle'
 
-  // The raised button does the next thing: say it, or move on once passed or out of tries.
-  const canNext = result?.passed || outOfTries || done
-  const action = canNext
-    ? { icon: 'play', s: S.next, onClick: next, disabled: false }
-    : speechSupported()
-      ? { icon: 'mic', s: listening ? S.listening : S.sayIt, onClick: attempt, disabled: listening }
-      : { icon: 'check', s: S.iSaidIt, onClick: () => { record(phrase.id, { passed: true }); setResult({ passed: true, score: 1, heard: '' }) }, disabled: false }
+  // The big button always speaks, even after a pass. Next unlocks once the phrase is passed (or after 3 misses).
+  const canNext = Boolean(result?.passed || outOfTries || done)
+  const canSpeak = speechSupported()
+  const speakAction = canSpeak
+    ? { icon: 'mic', s: listening ? S.listening : S.sayIt, onClick: attempt, disabled: listening }
+    : { icon: 'check', s: S.iSaidIt, onClick: () => { record(phrase.id, { passed: true }); setResult({ passed: true, score: 1, heard: '' }) }, disabled: false }
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <Header
@@ -179,6 +178,8 @@ export default function Learn({ profile, onBack }) {
                 <span className="text-lg font-semibold tabular-nums">{Math.round(result.score * 100)}%</span>
               </p>
             )}
+            {result.diff?.missing.length > 0 && <p className="mt-2 text-sm"><span className="text-muted">{S.missedWords.ml} · {S.missedWords.en}: </span><span className="font-semibold">{result.diff.missing.join(', ')}</span></p>}
+            {result.diff?.extra.length > 0 && <p className="mt-1 text-sm"><span className="text-muted">{S.wrongWords.ml} · {S.wrongWords.en}: </span><span className="font-semibold">{result.diff.extra.join(', ')}</span></p>}
             {result.hint && !result.passed && <p className="mt-2 text-base">{result.hint}</p>}
             {!result.passed && <p className="mt-1 text-sm text-muted">{tries}/{MAX_TRIES}</p>}
           </div>
@@ -186,30 +187,31 @@ export default function Learn({ profile, onBack }) {
         <Banner banner={banner} />
       </div>
 
-      <div className="z-10 shrink-0 px-4 pb-4">
-        <p className="mb-10 text-center text-sm font-semibold">{action.s.ml} <span className="font-normal text-muted">· {action.s.en}</span></p>
-        <div className="floatbar relative grid h-[72px] grid-cols-[1fr_6.5rem_1fr] items-center rounded-full px-3">
+      <div className="z-10 flex shrink-0 flex-col items-center gap-3 px-4 pb-4">
+        <p className="text-center text-sm font-semibold">{speakAction.s.ml} <span className="font-normal text-muted">· {speakAction.s.en}</span></p>
+        <button
+          type="button"
+          onClick={speakAction.onClick}
+          disabled={speakAction.disabled}
+          aria-label={`${speakAction.s.ml} ${speakAction.s.en}`}
+          className={`notch relative flex h-20 w-20 items-center justify-center rounded-full bg-primary text-on-primary active:scale-[.98] disabled:opacity-60 ${listening ? 'mic-ring' : ''}`}
+        >
+          <Icon name={speakAction.icon} size={32} />
+        </button>
+        <div className="floatbar grid h-[72px] w-full grid-cols-3 items-center rounded-full px-3">
           <BarButton icon="speaker" s={S.hear} onClick={() => hear()} />
-          <span aria-hidden="true" />
           <BarButton icon="speaker" s={S.slower} onClick={() => hear(0.6)} slow />
-          <button
-            type="button"
-            onClick={action.onClick}
-            disabled={action.disabled}
-            aria-label={`${action.s.ml} ${action.s.en}`}
-            className={`notch absolute left-1/2 top-0 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-on-primary active:scale-[.98] disabled:opacity-60 ${listening ? 'mic-ring' : ''}`}
-          >
-            <Icon name={action.icon} size={32} />
-          </button>
+          <BarButton icon="play" s={S.next} onClick={next} disabled={!canNext} />
         </div>
+        {!canNext && <p className="text-center text-xs text-muted">{S.nextLocked.ml} · {S.nextLocked.en}</p>}
       </div>
     </div>
   )
 }
 
-function BarButton({ icon, s, onClick, slow }) {
+function BarButton({ icon, s, onClick, slow, disabled }) {
   return (
-    <button type="button" onClick={onClick} aria-label={`${s.ml} ${s.en}`} className="mx-auto flex h-14 w-20 flex-col items-center justify-center rounded-2xl leading-none text-bar-muted active:bg-on-bar/15 active:text-on-bar">
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={`${s.ml} ${s.en}`} className="mx-auto flex h-14 w-24 flex-col items-center justify-center rounded-2xl leading-none text-bar-muted active:bg-on-bar/15 active:text-on-bar disabled:opacity-35">
       <Icon name={icon} size={slow ? 18 : 22} />
       <span className="mt-1 text-[11px] font-semibold">{s.ml}</span>
       <span className="mt-0.5 text-[10px] opacity-80">{s.en}</span>

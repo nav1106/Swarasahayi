@@ -112,6 +112,9 @@ export default function Talk({ profile, options, onBack }) {
       if (code === 'network' || code === 'quota') {
         setBanner({ kind: 'error', s: code === 'quota' ? S.quota : S.offlineNotice, retry: true })
         setShowOffline(true)
+      } else if (code === 'unreliable') {
+        setBanner({ kind: 'error', s: S.translateUnclear })
+        setShowOffline(true)
       } else {
         setBanner({ kind: 'error', s: S.voiceService, retry: true })
       }
